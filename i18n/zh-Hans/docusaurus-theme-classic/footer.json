@@ -1,0 +1,50 @@
+{
+  "link.title.Documentation": {
+    "message": "文档",
+    "description": "The title of the footer links column with title=Documentation in the footer"
+  },
+  "link.title.Community": {
+    "message": "社区",
+    "description": "The title of the footer links column with title=Community in the footer"
+  },
+  "link.title.More": {
+    "message": "更多",
+    "description": "The title of the footer links column with title=More in the footer"
+  },
+  "link.item.label.Introduction": {
+    "message": "项目简介",
+    "description": "The label of footer link with label=Introduction linking to /"
+  },
+  "link.item.label.Quick Start": {
+    "message": "快速开始",
+    "description": "The label of footer link with label=Quick Start linking to /docs/quick_start"
+  },
+  "link.item.label.Features": {
+    "message": "功能特性",
+    "description": "The label of footer link with label=Features linking to /docs/features/multiroles"
+  },
+  "link.item.label.Slack": {
+    "message": "Slack",
+    "description": "The label of footer link with label=Slack linking to https://sgl-fru7574.slack.com/archives/C098X0LQZV5"
+  },
+  "link.item.label.GitHub Issues": {
+    "message": "GitHub Issues",
+    "description": "The label of footer link with label=GitHub Issues linking to https://github.com/sgl-project/rbg/issues"
+  },
+  "link.item.label.SGLang": {
+    "message": "SGLang",
+    "description": "The label of footer link with label=SGLang linking to https://github.com/sgl-project/sglang"
+  },
+  "link.item.label.Blog": {
+    "message": "博客",
+    "description": "The label of footer link with label=Blog linking to /blog"
+  },
+  "link.item.label.GitHub": {
+    "message": "GitHub",
+    "description": "The label of footer link with label=GitHub linking to https://github.com/sgl-project/rbg"
+  },
+  "copyright": {
+    "message": "Copyright © 2026 RoleBasedGroup. Built with Docusaurus.",
+    "description": "The footer copyright"
+  }
+}

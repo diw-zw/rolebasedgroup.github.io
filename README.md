@@ -6,6 +6,30 @@ The website provides documentation for [RBG (RoleBasedGroup)](https://github.com
 
 **Website URL**: https://rolebasedgroup.github.io
 
+## Bilingual Documentation
+
+This site supports English and Simplified Chinese (`zh-Hans`).
+
+- Use the language dropdown in the top-right navbar to switch locales.
+- English content lives in `docs/`, `blog/`, and `proposal/`.
+- Chinese content lives under `i18n/zh-Hans/` (docs, blog, and proposal plugins).
+- Core docs (introduction, installation, quick start, architecture, multi-roles)
+  and the homepage UI are fully translated. Remaining pages are currently copied
+  from English so navigation keeps working; translate them incrementally by
+  editing the files under `i18n/zh-Hans/`.
+- After adding new UI strings, run:
+
+  ```bash
+  npm run write-translations -- --locale zh-Hans
+  ```
+
+Build both locales for production:
+
+```bash
+npm run build -- --locale en --out-dir build
+npm run build -- --locale zh-Hans --out-dir build/zh-Hans
+```
+
 ## Installation
 
 ```bash
@@ -70,3 +94,4 @@ rolebasedgroup.github.io/
 ## License
 
 Apache License 2.0
+

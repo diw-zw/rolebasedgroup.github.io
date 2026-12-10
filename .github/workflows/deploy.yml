@@ -41,7 +41,9 @@ jobs:
           cat /home/runner/.npm/_logs/*.log || echo "No log files found"
 
       - name: Build website
-        run: npm run build
+        run: |
+          npm run build -- --locale en --out-dir build
+          npm run build -- --locale zh-Hans --out-dir build/zh-Hans
 
       - name: Deploy to GitHub Pages
         uses: peaceiris/actions-gh-pages@v4
