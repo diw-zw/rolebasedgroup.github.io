@@ -6,6 +6,40 @@ The website provides documentation for [RBG (RoleBasedGroup)](https://github.com
 
 **Website URL**: https://rolebasedgroup.github.io
 
+## Bilingual Documentation
+
+This site supports English and Simplified Chinese (`zh-CN`).
+
+- Use the language dropdown in the top-right navbar to switch locales.
+- The Docusaurus dev server runs **one locale at a time**:
+
+  ```bash
+  npm run start        # English dev server
+  npm run start:zh     # Simplified Chinese dev server
+  ```
+
+  Cross-locale switching from the navbar dropdown does not work in dev (the
+  other locale's routes are not served by that process). Language switching
+  works correctly in the production build.
+- English content lives in `docs/`, `blog/`, and `proposal/`.
+- Chinese content lives under `i18n/zh-CN/` (docs, blog, and proposal plugins).
+- Core docs (introduction, installation, quick start, architecture, multi-roles)
+  and the homepage UI are fully translated. Remaining pages are currently copied
+  from English so navigation keeps working; translate them incrementally by
+  editing the files under `i18n/zh-CN/`.
+- After adding new UI strings, run:
+
+  ```bash
+  npm run write-translations -- --locale zh-CN
+  ```
+
+Build for production (a single build compiles all locales: English at `/` and
+Chinese under `/zh-CN/`, with correct cross-locale links):
+
+```bash
+npm run build
+```
+
 ## Installation
 
 ```bash
@@ -70,3 +104,4 @@ rolebasedgroup.github.io/
 ## License
 
 Apache License 2.0
+

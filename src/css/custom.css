@@ -1891,11 +1891,11 @@ pre code {
   border-bottom: 1px solid rgba(99, 102, 241, 0.2);
 }
 
-.navbar__link {
+.navbar__item.navbar__link {
   position: relative;
 }
 
-.navbar__link::after {
+.navbar__item.navbar__link::after {
   content: '';
   position: absolute;
   bottom: -2px;
@@ -1907,8 +1907,14 @@ pre code {
   transform: translateX(-50%);
 }
 
-.navbar__link:hover::after {
+.navbar__item.navbar__link:hover::after {
   width: 80%;
+}
+
+/* The locale dropdown toggle uses ::after for its caret icon; do not apply
+   the animated navbar underline to it (it would stretch the navbar height). */
+.navbar__item.dropdown .navbar__link {
+  text-decoration: none;
 }
 
 /* ========================================

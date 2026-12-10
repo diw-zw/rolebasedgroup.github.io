@@ -1,59 +1,59 @@
 ---
-title: RI Lifecycle Hooks：RBG × Patio
-description: 以推理服务更新为例，说明 RBG 如何触发生命周期 Hook，以及 Patio 如何执行上下线和 KVCache 操作。
+title: "RI Lifecycle Hooks: RBG × Patio"
+description: Uses an inference service update to explain how RBG triggers lifecycle hooks and how Patio performs onboarding/offboarding and KVCache operations.
 date: 2026-11-11
 toc_max_heading_level: 2
 ---
 
-<div className="ri-proposal-summary" lang="zh-CN">
-  <div className="proposal-eyebrow">设计提案 <span>Provisional · Alpha</span></div>
-  <p className="proposal-lead">在 Pod 更新、删除前完成必要的业务操作</p>
-  <p>推理服务更新或删除前，可能需要先停止接收新请求，等待已有请求结束，再保存缓存。本文以这一需求为例，介绍 RBG 如何等待 Patio 完成这些操作后再更新或删除 Pod，以及如何在工作负载就绪后触发缓存恢复和服务上线。</p>
+<div className="ri-proposal-summary" lang="en">
+  <div className="proposal-eyebrow">Design Proposal <span>Provisional · Alpha</span></div>
+  <p className="proposal-lead">Complete required business operations before a Pod is updated or deleted</p>
+  <p>Before an inference service is updated or deleted, it may need to stop accepting new requests, wait for active requests to finish, and save its cache. This proposal uses that requirement to describe how RBG waits for Patio to finish these operations before updating or deleting Pods, and how it triggers cache restoration and service onboarding after the workload becomes ready.</p>
 </div>
 
 <!-- truncate -->
 
-<div className="ri-proposal" lang="zh-CN">
+<div className="ri-proposal" lang="en">
 
-:::info 阅读范围
-本文介绍 RBG 的生命周期 Hook 和 Patio 的业务回调函数（Callback）。下方配置省略了工作负载模板，不能直接部署。
+:::info Scope
+This document covers RBG lifecycle hooks and Patio business callbacks. The configurations below omit workload templates and are not directly deployable.
 :::
 
-## 01 · 背景与目标 {#motivation}
+## 01 · Motivation {#motivation}
 
-以需要在更新时保存 KVCache 的推理服务为例，更新前要先停止向待更新实例发送新请求，等待正在处理的请求结束，再保存缓存。如果这些操作尚未完成就更新 Pod，正在处理的请求可能被中断，缓存保存也可能无法完成。因此，控制器需要知道这些业务操作何时完成，才能继续更新。
+Consider an inference service that must save its KVCache during an update. Before the update, it must first stop sending new requests to the instances being updated, wait for active requests to finish, and then save the cache. If the Pod is updated before these operations complete, active requests may be interrupted and cache saving may not finish. The controller therefore needs to know when these business operations are complete before it can continue.
 
-Pod Ready 可以作为工作负载就绪的判断依据，但不能单凭这个状态认定缓存已恢复、路由已注册。业务操作之间也需要协调：例如，注销路由后若 heartbeat 仍在发送注册请求，服务就可能再次接收流量。仅将注册、注销绑定到进程启动和退出，无法保证更新期间所需的操作顺序。
+Pod readiness can indicate that a workload is ready, but it alone does not prove that the cache has been restored or that the route has been registered. Business operations also need coordination. For example, if heartbeat requests keep re-registering a service after its route is unregistered, the service can receive traffic again. Binding registration and unregistration only to process start and exit cannot guarantee the required ordering during an update.
 
-本文提出的方案允许用户在定义 RBG 时，指定更新、删除前以及工作负载就绪后需要执行的外部操作。RBG 在对应阶段通知 Patio，由 Patio 调用业务函数；对于必须在更新、删除前完成的操作，RBG 等待完成确认后再变更工作负载。用户可以配置自己的路由和缓存处理逻辑，无需将这些业务逻辑写入 RBG 控制器。
+This proposal lets users declare, in their RBG definition, external operations that must run before updates and deletions and after the workload is ready. At the corresponding stages, RBG notifies Patio, and Patio invokes business callbacks. For operations that must complete before an update or deletion, RBG waits for completion confirmation before changing the workload. Users can configure their own routing and cache logic instead of embedding that business logic in the RBG controller.
 
-## 02 · 用户故事 {#user-story}
+## 02 · User Story {#user-story}
 
-### 服务更新与删除的需求
-
-<figure className="proposal-figure">
-  <a href="/img/ri-lifecycle-journey.svg" target="_blank" rel="noopener noreferrer" aria-label="在新标签页打开服务更新与删除流程图">
-    <img src="/img/ri-lifecycle-journey.svg" alt="上方是更新流程：服务下线并排空请求，保存 KVCache，更新服务并等待就绪，恢复 KVCache，重新上线。下方是删除流程：服务下线并排空请求，保存 KVCache，最后停止服务。" width="1120" height="486" />
-  </a>
-  <figcaption>图 1 · 服务更新与删除流程</figcaption>
-</figure>
-
-本例要求更新和删除前都保存 KVCache。图中的“下线”表示停止接收新请求，此时服务进程仍需运行以处理完已有请求并保存缓存。这些操作完成后，才能更新或停止服务。
-
-### 用 RBG 和 Patio 实现
+### Service update and deletion requirements
 
 <figure className="proposal-figure">
-  <a href="/img/ri-marker-roundtrip.svg" target="_blank" rel="noopener noreferrer" aria-label="在新标签页打开 RBG Controller 与 Patio 的 label 协作循环图">
-    <img src="/img/ri-marker-roundtrip.svg" alt="RBG Controller 写入下线和缓存保存的 label，Patio 执行对应操作并清除 label。返回箭头指向控制器，控制器确认两个 label 都已清除后继续更新。" width="1120" height="540" loading="lazy" />
+  <a href="/img/ri-lifecycle-journey.en.svg" target="_blank" rel="noopener noreferrer" aria-label="Open the service update and deletion flow diagram in a new tab">
+    <img src="/img/ri-lifecycle-journey.en.svg" alt="The top row shows an update: take the service offline and drain requests, save KVCache, update the service and wait for readiness, restore KVCache, then onboard again. The bottom row shows deletion: take the service offline and drain requests, save KVCache, then stop the service." width="1120" height="486" />
   </a>
-  <figcaption>图 2 · 以更新前的操作为例：RBG Controller 写入 label 通知 Patio，Patio 完成操作后清除 label，控制器观察到变化后继续处理。</figcaption>
+  <figcaption>Figure 1 · Service update and deletion flow</figcaption>
 </figure>
 
-用户在 RBG Role 的 `lifecycle` 中声明各阶段要写入的 label key/value，作为操作信号（signal）；在 Patio 的 `events.yaml` 中，将这些信号对应到业务回调函数（Callback），并指定执行顺序。
+This example requires KVCache to be saved before both updates and deletions. “Offline” in the diagram means no new requests are accepted; the service process must still run so it can finish active requests and save the cache. Only after those operations complete may the service be updated or stopped.
 
-实现上述流程，用户分别为 RBG 和 Patio 添加以下配置。
+### Implementing it with RBG and Patio
 
-<div className="proposal-config-comparison" role="region" aria-label="RBG 与 Patio 配置对照，可横向滚动" tabIndex={0}>
+<figure className="proposal-figure">
+  <a href="/img/ri-marker-roundtrip.en.svg" target="_blank" rel="noopener noreferrer" aria-label="Open the diagram of the RBG Controller and Patio label round trip in a new tab">
+    <img src="/img/ri-marker-roundtrip.en.svg" alt="The RBG Controller writes offboarding and cache-saving labels, Patio performs the corresponding operations and clears the labels. A return arrow points to the controller, which continues the update after both labels are cleared." width="1120" height="540" loading="lazy" />
+  </a>
+  <figcaption>Figure 2 · Using pre-update operations as the example: the RBG Controller writes a label to notify Patio, Patio clears the label after completing the operation, and the controller continues after observing the change.</figcaption>
+</figure>
+
+Users declare the label key/value pairs that RBG should write at each stage in the RBG Role's `lifecycle`. These are operation signals. In Patio's `events.yaml`, they map those signals to business callbacks and specify execution order.
+
+The following RBG and Patio configurations implement the flow above.
+
+<div className="proposal-config-comparison" role="region" aria-label="RBG and Patio configuration comparison, horizontally scrollable" tabIndex={0}>
 <table className="proposal-config-table">
   <thead>
     <tr>
@@ -121,81 +121,81 @@ event_callbacks:
 </table>
 </div>
 
-左侧的 `preUpdate` 和 `preDelete` 对应图 1 中更新前、删除前的操作，两者都声明下线和保存缓存的信号；`postReady` 对应工作负载就绪后的缓存恢复与上线。
+On the left, `preUpdate` and `preDelete` correspond to the pre-update and pre-deletion operations in Figure 1; both declare offboarding and cache-saving signals. `postReady` corresponds to cache restoration and onboarding after the workload is ready.
 
-两份配置通过相同的 key/value 对应。例如，左侧的 `patio.com/router: offboard` 在右侧写为 `patio.com/router=offboard`，Patio 匹配到这个信号后调用 `router_offboard`，完成下线和请求排空。保存缓存则由 `patio.com/kv-cache=dump` 对应的 `kv_cache_dump` 执行。
+The two configurations are associated by the same key/value pairs. For example, `patio.com/router: offboard` on the left appears as `patio.com/router=offboard` on the right. When Patio matches this signal, it invokes `router_offboard` to take the service offline and drain requests. `patio.com/kv-cache=dump` maps to `kv_cache_dump`, which saves the cache.
 
-操作顺序由右侧 `hook` 列表决定，左侧 label 的排列不表示执行顺序。因此，虽然左侧 `postReady` 先列出 router，右侧仍会在两个信号都匹配时，先调用 `kv_cache_restore`，再调用 `router_onboard`。更新和删除前同理：先下线并排空请求，再保存缓存。
+Execution order is determined by the `hook` list on the right; the order of labels on the left does not imply execution order. Although the left `postReady` lists router first, once both signals match, Patio invokes `kv_cache_restore` before `router_onboard`. The same applies before updates and deletions: offboard and drain requests first, then save the cache.
 
-:::warning 有先后顺序的操作需要同时设置 signalLabel
-要先恢复缓存再上线，需要将这两个 signalLabel 在同一次操作中写入，由同一个 Patio Executor 执行。如果只收到上线 signalLabel，即使恢复操作排在列表前面，Patio 也不会等待它，而会执行上线操作。
+:::warning Ordered operations must set both signalLabels together
+To restore the cache before onboarding, both signalLabels must be written in the same operation and executed by the same Patio Executor. If only the onboarding signalLabel is received, Patio will not wait for the restore operation even if it appears earlier in the list; it will execute onboarding.
 :::
 
-配置中的 `start`、`end` 分别用于 Patio 进程启动和退出，与 RBG 触发的 hook 不同。它们的执行时机和退出清理规则见[第四章](#patio)。
+The `start` and `end` entries in the configuration apply to Patio process startup and exit. They are different from hooks triggered by RBG. Their execution timing and exit cleanup rules are described in [chapter 4](#patio).
 
-## 03 · RBG 与 Patio 如何传递操作信号 {#collaboration}
+## 03 · How RBG and Patio Pass Operation Signals {#collaboration}
 
 <figure className="proposal-figure">
-  <a href="/img/ri-marker-delivery.svg" target="_blank" rel="noopener noreferrer" aria-label="在新标签页打开 signalLabel 通知与完成确认路径图">
-    <img src="/img/ri-marker-delivery.svg" alt="RI Controller 写入 RI signalLabel，经 Pod labels 和 Downward API 文件通知 Patio Executor。Executor 调用 Callback，成功后通过 API 清除 RI signalLabel，控制器观察变化。Callback 不维护 signalLabel，通知文件保持只读。" width="1120" height="512" loading="lazy" />
+  <a href="/img/ri-marker-delivery.en.svg" target="_blank" rel="noopener noreferrer" aria-label="Open the signalLabel notification and completion confirmation path diagram in a new tab">
+    <img src="/img/ri-marker-delivery.en.svg" alt="The RI Controller writes RI signalLabels and notifies the Patio Executor through Pod labels and a Downward API file. The Executor invokes Callbacks and clears the RI signalLabels through the API after success; the controller observes the change. Callbacks do not maintain signalLabels, and the notification file remains read-only." width="1120" height="512" loading="lazy" />
   </a>
-  <figcaption>图 3 · signalLabel 经文件通知 Patio，操作完成后通过 API 清除。</figcaption>
+  <figcaption>Figure 3 · signalLabels notify Patio through a file; operations are confirmed by clearing them through the API.</figcaption>
 </figure>
 
-RI（RoleInstance）是 RBG 管理的实例，可以包含多个 Pod。操作信号保存在 RI 的 labels 中。RBG 将这些 signalLabel 同步到 Pod labels，再通过 Downward API 以只读文件的形式提供给 Patio。因此，Patio 从文件中读取信号，完成确认则需要修改 RI 上的 signalLabel。
+An RI (RoleInstance) is an instance managed by RBG and may contain multiple Pods. Operation signals are stored in the RI's labels. RBG synchronizes these signalLabels to Pod labels and exposes them to Patio as read-only files through the Downward API. Patio therefore reads signals from files, but completion confirmation requires modifying signalLabels on the RI.
 
-| 组件 | 在这个过程中的职责 |
+| Component | Responsibility in this process |
 | ---- | ---- |
-| RI Controller | 按生命周期配置写入 RI signalLabel；对于前置 Hook，等待完成确认后再操作 Pod。不执行路由或缓存业务。 |
-| Patio Executor | 匹配 signalLabel、调用 Callback，成功后通过 API 清除对应的 RI signalLabel，并处理重试。不修改工作负载 spec。 |
-| 业务 Callback | 执行路由上下线、请求排空、缓存保存与恢复。不自行维护 Kubernetes signalLabel。 |
+| RI Controller | Writes RI signalLabels according to lifecycle configuration; for pre-hooks, waits for completion confirmation before changing Pods. It performs no routing or cache business logic. |
+| Patio Executor | Matches signalLabels, invokes Callbacks, clears the corresponding RI signalLabels through the API after success, and handles retries. It does not modify workload specs. |
+| Business Callback | Performs router onboarding/offboarding, request draining, and cache saving/restoration. It does not maintain Kubernetes signalLabels itself. |
 
-Callback 成功返回后，由 Executor 发起 signalLabel 清除，并确认清除结果。图中从 RI 指向 Controller 的箭头表示控制器观察到了 label 变化，不是 Callback 直接通知控制器。Downward API 文件始终是只读通知来源，不能通过修改文件来确认操作完成。
+After a Callback returns successfully, the Executor initiates signalLabel removal and confirms the removal result. The arrow from RI to Controller in the diagram means the controller observed the label change; it is not a direct notification from the Callback. The Downward API file is always a read-only notification source and cannot be modified to confirm completion.
 
-signalLabel 的添加和删除都需要同步到 Pod labels，并反映到通知文件中。普通 metadata 同步不得覆盖这些运行时 signalLabel，否则可能将已清除的 signalLabel 重新补回，重复触发业务操作。
+Adding and removing signalLabels must both be synchronized to Pod labels and reflected in the notification file. Ordinary metadata synchronization must not overwrite these runtime signalLabels; otherwise it could restore already-cleared signalLabels and trigger business operations again.
 
-## 04 · Patio 如何执行 Callback {#patio}
+## 04 · How Patio Executes Callbacks {#patio}
 
-### 事件执行流程
+### Event execution flow
 
 <figure className="proposal-figure">
-  <a href="/img/event-handler-flow.svg" target="_blank" rel="noopener noreferrer" aria-label="在新标签页打开 Patio 事件执行流程图">
-    <img src="/img/event-handler-flow.svg" alt="Patio 启动时注册 Callback、加载配置并执行 start。随后接收 signalLabel 通知，匹配并执行 Callback，完成后清除对应的 RI signalLabel 并继续监听；终止时执行 end。" width="1400" height="500" loading="lazy" />
+  <a href="/img/event-handler-flow.en.svg" target="_blank" rel="noopener noreferrer" aria-label="Open the Patio event execution flow diagram in a new tab">
+    <img src="/img/event-handler-flow.en.svg" alt="Patio registers Callbacks when it starts, loads configuration, and executes start. It then receives signalLabel notifications, matches and executes Callbacks, clears the corresponding RI signalLabels after completion, and continues listening. It executes end at termination." width="1400" height="500" loading="lazy" />
   </a>
-  <figcaption>图 4 · Patio 的启动、Hook 处理与退出流程。</figcaption>
+  <figcaption>Figure 4 · Patio startup, hook processing, and exit flow.</figcaption>
 </figure>
 
-Patio 启动时先导入 Callback 模块完成注册，再读取、校验配置并生成执行列表。注册时保存函数引用，加载配置时选择函数，执行阶段才调用函数。下文介绍 Callback 的开发、注册和配置解析；图中只展示主要阶段，Executor 的执行进度保存、重试和并发控制不在本提案中展开。
+When Patio starts, it first imports Callback modules to complete registration, then reads and validates configuration and builds execution lists. Registration stores function references, configuration loading selects functions, and functions are invoked only during execution. The following sections describe callback development, registration, and configuration parsing. The diagram shows only the main stages; Executor progress persistence, retries, and concurrency control are outside this proposal.
 
-### 开发与注册 Callback
+### Developing and registering Callbacks
 
-开发者将业务操作实现为异步函数，再用 `@register_callback` 为它登记一个名称。用户在配置中通过这个名称选择操作。例如，`router_offboard` 负责下线，停止 heartbeat、注销和排空请求的顺序由函数内部保证。
+Developers implement business operations as async functions, then use `@register_callback` to assign each one a name. Users select operations by that name in configuration. For example, `router_offboard` handles offboarding; the order of stopping heartbeat, unregistering, and draining requests is guaranteed inside the function.
 
 ```python
 @register_callback("router_onboard")
 async def router_onboard() -> None:
-    # 确认 ready → 注册 → 启动 heartbeat
+    # confirm ready -> register -> start heartbeat
     ...
 
 @register_callback("router_offboard")
 async def router_offboard() -> None:
-    # 停止 heartbeat → 收束注册 → 注销 → 排空
+    # stop heartbeat -> settle registration -> unregister -> drain
     ...
 
 @register_callback("kv_cache_dump")
 async def kv_cache_dump() -> None:
-    # 保存 KVCache
+    # save KVCache
     ...
 
 @register_callback("kv_cache_restore")
 async def kv_cache_restore() -> None:
-    # 恢复 KVCache
+    # restore KVCache
     ...
 ```
 
-Callback 需要支持幂等执行。业务操作和清除 signalLabel 是两个步骤：即使操作已经成功，如果 signalLabel 清除尚未得到确认，重试时仍可能再次调用同一个 Callback。
+Callbacks must be idempotent. Business operations and signalLabel removal are two steps: even if an operation already succeeded, the same Callback may be invoked again during a retry if signalLabel removal has not yet been confirmed.
 
-装饰器将名称和函数引用保存到公共注册表 `callback_plugins`，不在注册阶段执行业务。各插件模块共享同一个注册入口，名称重复时拒绝覆盖。下面是注册表和装饰器的实现示意：
+The decorator stores the name and function reference in the public registry `callback_plugins`; it does not execute business logic during registration. Plugin modules share the same registration entry point, and duplicate names are rejected rather than overwritten. The registry and decorator can be sketched as follows:
 
 ```python
 from collections.abc import Awaitable, Callable
@@ -206,19 +206,19 @@ callback_plugins: dict[str, EventCallback] = {}
 def register_callback(name: str):
     def decorator(callback: EventCallback):
         if name in callback_plugins:
-            raise ValueError("Callback plugin 重复注册")
+            raise ValueError("Callback plugin registered more than once")
         callback_plugins[name] = callback
         return callback
     return decorator
 
-# 启动：显式导入受信任模块 → 校验配置 → 绑定
+# startup: explicitly import trusted modules -> validate config -> bind
 ```
 
-Patio 启动时显式导入受信任的 Callback 模块，让装饰器完成注册。YAML 只引用注册名称，不用于动态导入 Python 模块。
+At startup, Patio explicitly imports trusted Callback modules so the decorators can register them. YAML only references registered names; it is not used to dynamically import Python modules.
 
-### 加载配置
+### Loading configuration
 
-以用户故事中的 Patio 配置为输入，将 Callback 名称解析为上一节注册表中的函数引用：
+Using the Patio configuration from the user story as input, callback names are resolved to function references in the registry from the previous section:
 
 ```yaml title="events.yaml"
 event_callbacks:
@@ -237,9 +237,9 @@ event_callbacks:
     - router_offboard
 ```
 
-下面的代码沿用上一节的 `EventCallback` 和 `callback_plugins`，使用 PyYAML 读取文件。示例只展示解析和绑定，省略配置结构与 signalLabel 格式校验；这些校验应在执行任何 Callback 前完成。
+The code below reuses `EventCallback` and `callback_plugins` from the previous section and reads the file with PyYAML. The example shows only parsing and binding and omits validation of the configuration structure and signalLabel format; such validation must complete before any Callback executes.
 
-```python title="解析配置并生成执行列表"
+```python title="Parse configuration and build execution lists"
 from dataclasses import dataclass
 
 import yaml
@@ -257,7 +257,8 @@ def load_event_bindings(path: str):
 
     events = config["event_callbacks"]
 
-    # 查找函数引用，保留配置顺序；此处不调用 Callback。
+    # Look up function references while preserving configuration order.
+    # Callbacks are not invoked here.
     start_callbacks = [
         callback_plugins[name] for name in events.get("start", [])
     ]
@@ -280,66 +281,66 @@ start_callbacks, hook_bindings, end_callbacks = load_event_bindings(
 )
 ```
 
-解析结果中保存的是函数引用，尚未执行任何业务操作。下面列出启动、退出列表以及一个 hook 绑定：
+The parsed result stores function references; no business operation has executed yet. The startup, exit, and one hook binding look like this:
 
-```python title="生成的列表与绑定示例"
+```python title="Generated lists and binding example"
 start_callbacks = [router_onboard]
 end_callbacks = [router_offboard]
-# hook_bindings 共四项，其中第三项为：
+# hook_bindings has four items; the third is:
 # HookBinding(signal="patio.com/router=offboard", callback=router_offboard)
 ```
 
-`hook_bindings` 保留 YAML 中的排列顺序。同一个 label key 的不同 value 是不同的绑定；绑定只包含 signal 和函数引用，不包含生命周期阶段。
+`hook_bindings` preserves the YAML order. Different values for the same label key are different bindings. A binding contains only a signal and a function reference; it does not contain the lifecycle stage.
 
-示例省略了完整配置校验。名称未注册时，注册表查找会抛出 `KeyError`；加载失败应在启动阶段报错，不能继续执行 Callback。应用显式配置时，新列表替代默认绑定，不与默认绑定合并；这一步由外围配置加载流程处理。
+The example omits full configuration validation. If a name is not registered, the registry lookup raises `KeyError`; a load failure must be reported during startup rather than allowing Callbacks to continue. When explicit configuration is applied, the new lists replace the default bindings rather than merging with them; the surrounding configuration-loading flow handles that step.
 
-### 启动与退出
+### Startup and exit
 
-启动阶段按顺序执行 `start_callbacks`，完成后进入 hook 循环。用户故事中的 `start` 会调用 `router_onboard`；`hook` 中的同名函数则在匹配到上线 signalLabel 时调用。两者的触发条件不同，`start` 不等待 `postReady`。配置中“先恢复缓存、再上线”的顺序约束适用于 `hook` 内匹配的操作，不包含启动阶段的调用。
+During startup, `start_callbacks` run in order, after which the hook loop begins. In the user story, `start` invokes `router_onboard`; the function with the same name under `hook` is invoked when the onboarding signalLabel matches. Their trigger conditions differ, and `start` does not wait for `postReady`. The “restore cache, then onboard” ordering in the configuration applies to operations matched inside `hook`, not to the startup invocation.
 
-收到终止信号时，在限定时间内按序执行 `end_callbacks`。未完成的 hook 不清除 signalLabel；`end` 用于退出时的尽力清理，不能替代 `preDelete`，也不能保证在 SIGKILL 或节点失联时执行。
+When a termination signal is received, `end_callbacks` run in order within a bounded time. Unfinished hooks do not clear signalLabels. `end` is best-effort cleanup at exit; it does not replace `preDelete` and cannot be guaranteed under SIGKILL or node loss.
 
-## 05 · RBG 如何触发与跟踪生命周期 Hook {#lifecycle}
+## 05 · How RBG Triggers and Tracks Lifecycle Hooks {#lifecycle}
 
-### RI 的生命周期状态
+### RI lifecycle phases
 
 <figure className="proposal-figure">
-  <a href="/img/ri-phase-state-machine.svg" target="_blank" rel="noopener noreferrer" aria-label="在新标签页打开 RI phase 状态机">
-    <img src="/img/ri-phase-state-machine.svg" alt="RI 创建完成后进入 Running；Running 可以进入 Updating 或 Recovering，完成后返回 Running。恢复期间可以开始更新，任何非终止状态都可以因实例删除进入 Terminating。" width="1000" height="350" loading="lazy" />
+  <a href="/img/ri-phase-state-machine.en.svg" target="_blank" rel="noopener noreferrer" aria-label="Open the RI phase state machine in a new tab">
+    <img src="/img/ri-phase-state-machine.en.svg" alt="After an RI is created it enters Running. Running can enter Updating or Recovering and return to Running after completion. An update may begin during recovery, and any non-terminal state may enter Terminating because the instance is deleted." width="1000" height="350" loading="lazy" />
   </a>
-  <figcaption>图 5 · RI 的五种 phase 及其转换关系，虚线表示删除实例。</figcaption>
+  <figcaption>Figure 5 · The five RI phases and their transitions; the dashed transitions indicate instance deletion.</figcaption>
 </figure>
 
-Patio 负责执行 Callback，RI Controller 负责决定何时触发 Hook，并记录实例操作的进度。`phase` 表示 RI 正在进行哪类操作；Hook 在这些操作的指定阶段触发，`postReady` 本身不增加一种 phase。
+Patio executes Callbacks, while the RI Controller decides when to trigger hooks and records instance operation progress. `phase` indicates which kind of operation the RI is performing. Hooks trigger at specified stages of those operations; `postReady` itself does not add a phase.
 
-| Phase | 表示的实例状态 |
+| Phase | Instance state represented |
 | ---- | ---- |
-| Creating | 首次建立各组件的目标 Pod，等待 `readyPolicy` 满足。创建期间的目标变化在本轮创建中处理。 |
-| Running | 本轮创建、更新或恢复已经完成；不保证实例此刻仍然 Ready，也不表示后台业务操作已完成。 |
-| Updating | 正在应用组件 spec、模板或 revision 的变化，包括原地更新及更新所需的 Pod 替换。 |
-| Recovering | 在更新之外独立重建或替换 Pod，等待重建、清理和控制器观测的工作负载就绪条件完成。 |
-| Terminating | 正在最终删除 RI 及其成员 Pod，直到 RI 被删除；控制器不再处理后续更新或恢复。 |
+| Creating | Establishing target Pods for each component for the first time and waiting for `readyPolicy` to be satisfied. Target changes during creation are handled in the same creation round. |
+| Running | The current creation, update, or recovery has completed. This does not guarantee that the instance is Ready at this moment, nor that background business operations have completed. |
+| Updating | Applying component spec, template, or revision changes, including in-place updates and Pod replacement required by the update. |
+| Recovering | Independently rebuilding or replacing Pods outside an update, and waiting for rebuild, cleanup, and workload readiness conditions observed by the controller to complete. |
+| Terminating | Finally deleting the RI and its member Pods until the RI is deleted. The controller no longer processes later updates or recovery. |
 
-phase 转换使用 RI Controller 观测的工作负载就绪状态。`RoleInstanceCustomReady` 等外部 readiness gate 不阻塞这些转换，但仍影响父层控制器和外部使用者对实例是否 Ready 的判断。因此，RI 可以已经进入 Running，而业务上线等后台操作尚未完成。
+Phase transitions use workload readiness as observed by the RI Controller. External readiness gates such as `RoleInstanceCustomReady` do not block these transitions, but they still affect how parent controllers and external consumers determine whether an instance is Ready. An RI can therefore already be Running while background operations such as business onboarding have not completed.
 
-NotReady 也不一定意味着 Recovering。只有控制器确认需要重建、替换或清理资源，并进入独立恢复流程时，才会使用 Recovering；普通 Ready 波动不属于这种情况。
+NotReady does not necessarily mean Recovering. Recovering is used only when the controller confirms that it must rebuild, replace, or clean up resources and enters an independent recovery flow; ordinary readiness fluctuation is not such a case.
 
-### 四个 Hook 分别在何时触发
+### When each of the four hooks triggers
 
-| Hook | 触发时机 | 控制器是否等待 Hook 完成 |
+| Hook | Trigger timing | Does the controller wait for completion? |
 | ---- | ---- | ---- |
-| `preUpdate` | 更新目标确定后、首次变更 Pod 前 | 是；所有配置的 signalLabel 都不再匹配后，才开始更新 Pod。 |
-| `preRecover` | 保持同一个 RI UID，独立恢复、补齐或重建 Pod 前 | 是；所有配置的 signalLabel 都不再匹配后，才开始恢复操作。 |
-| `postReady` | 创建、更新或恢复目标完成，且工作负载 Ready 后 | 否；RI 立即进入 Running，Patio 在后台执行业务操作。 |
-| `preDelete` | 最终删除 RI、控制器主动终止成员 Pod 前 | 是；所有配置的 signalLabel 都不再匹配后，才删除成员 Pod 并完成清理。 |
+| `preUpdate` | After the update target is determined and before the first Pod change | Yes; Pod updates begin only after none of the configured signalLabels still match. |
+| `preRecover` | Before independent recovery, gap filling, or Pod rebuild that preserves the same RI UID | Yes; recovery starts only after none of the configured signalLabels still match. |
+| `postReady` | After the creation, update, or recovery target completes and the workload is Ready | No; the RI immediately enters Running, and Patio performs business operations in the background. |
+| `preDelete` | Before finally deleting the RI and actively terminating member Pods | Yes; member Pods are deleted and cleanup completes only after none of the configured signalLabels still match. |
 
-更新或恢复过程中替换 Pod，不会触发 `preDelete`；它针对的是整个 RI 的最终删除。如果替换的是整个 RI UID，旧 RI 执行删除流程，新 RI 执行创建流程。
+Replacing Pods during an update or recovery does not trigger `preDelete`; that hook targets final deletion of the whole RI. If the entire RI UID is replaced, the old RI follows the deletion flow and the new RI follows the creation flow.
 
-`postReady` 随本轮创建、更新或恢复完成而触发。普通 Ready 波动、没有实际变更的 reconcile，以及为已有 Running RI 启用 Hook 配置，都不会重新执行历史 `postReady`。
+`postReady` triggers when the current creation, update, or recovery completes. Ordinary readiness fluctuation, reconciles with no actual change, and enabling hook configuration for an RI that is already Running do not re-execute a historical `postReady`.
 
 ### Lifecycle API
 
-生命周期 Hook 定义在 `RoleInstance.spec.lifecycle` 上。下面沿用用户故事中的操作，展示 RI 的相关字段，省略工作负载定义；本例未配置 `preRecover`。
+Lifecycle hooks are defined on `RoleInstance.spec.lifecycle`. The fields below reuse the operations from the user story, omit the workload definition, and leave `preRecover` unset.
 
 ```yaml title="RoleInstance · Lifecycle API"
 spec:
@@ -358,23 +359,23 @@ spec:
         patio.com/kv-cache: restore
 ```
 
-以下字段均位于 `spec.lifecycle` 下，四个 Hook 使用相同的字段结构。
+All fields below are under `spec.lifecycle`, and all four hooks use the same field structure.
 
-| 字段 | 类型 | 说明 |
+| Field | Type | Description |
 | ---- | ---- | ---- |
-| `preUpdate` | 对象，可选 | 更新前的 Hook 配置。 |
-| `preRecover` | 对象，可选 | 独立恢复前的 Hook 配置。 |
-| `postReady` | 对象，可选 | 工作负载就绪后的 Hook 配置。 |
-| `preDelete` | 对象，可选 | 最终删除 RI 前的 Hook 配置。 |
-| `<Hook>.signalLabels` | `map[string]string` | 该 Hook 使用的 label key/value；配置了 Hook 时必须非空。 |
+| `preUpdate` | object, optional | Pre-update hook configuration. |
+| `preRecover` | object, optional | Pre-independent-recovery hook configuration. |
+| `postReady` | object, optional | Post-workload-readiness hook configuration. |
+| `preDelete` | object, optional | Pre-final-RI-deletion hook configuration. |
+| `<Hook>.signalLabels` | `map[string]string` | Label key/value pairs used by the hook; must be non-empty when the hook is configured. |
 
-不配置某个 Hook 表示禁用该 Hook；配置了 Hook 但 `signalLabels` 为空时，准入校验会拒绝。RI Controller 根据 `signalLabels` 写入运行时 signalLabel，Patio Executor 清除的是这些 signalLabel，不修改 `spec.lifecycle`。
+Not configuring a hook disables it. If a hook is configured but `signalLabels` is empty, admission validation rejects it. The RI Controller writes runtime signalLabels from `signalLabels`; the Patio Executor clears those runtime labels and does not modify `spec.lifecycle`.
 
-### 控制器如何记录执行进度
+### How the controller records execution progress
 
-配置声明了需要执行什么，运行时状态记录本次操作进行到哪里。下面的 RI 仍在等待更新前的下线操作完成，这些字段不要求用户手工设置：
+Configuration declares what must execute; runtime state records where the current operation is. The RI below is still waiting for pre-update offboarding to complete. These fields are not intended to be set manually:
 
-```yaml title="RoleInstance · 运行时状态"
+```yaml title="RoleInstance · runtime status"
 metadata:
   labels:
     rbg.workloads.x-k8s.io/role-instance-hook-state: PreUpdate
@@ -383,55 +384,55 @@ status:
   phase: Updating
 ```
 
-| 运行时字段 | 在这个示例中的含义 | 由谁维护 |
+| Runtime field | Meaning in this example | Maintained by |
 | ---- | ---- | ---- |
-| `status.phase: Updating` | 实例进入了更新流程，不代表已经开始变更 Pod。 | RI Controller |
-| `hook-state: PreUpdate` | 当前仍处于更新前的 Hook 阶段。 | RI Controller |
-| `patio.com/router: offboard` | 需要 Patio 执行下线操作的 signalLabel。 | RI Controller 写入；Patio Executor 完成操作或决定放行后清除。 |
+| `status.phase: Updating` | The instance has entered the update flow; this does not mean Pod changes have started. | RI Controller |
+| `hook-state: PreUpdate` | The instance is currently in the pre-update hook stage. | RI Controller |
+| `patio.com/router: offboard` | The signalLabel requesting Patio to perform offboarding. | Written by the RI Controller; cleared by the Patio Executor after the operation succeeds or it decides to release it. |
 
-signalLabel 清除后，控制器仍需区分“前置操作已经完成”和“尚未触发前置操作”，因此不能只依赖 signalLabel 判断进度。`hook-state` 保留阶段信息，前置 Hook 放行后再切换为 Updating、Recovering 或 Terminating；具体持久化顺序见下一章。`postReady` 则不阻塞进入 Running，其 `hook-state` 在后台处理后清理。
+After signalLabels are cleared, the controller still needs to distinguish “pre-operations completed” from “pre-operations not yet triggered,” so progress cannot be determined from signalLabels alone. `hook-state` preserves the stage information and switches to Updating, Recovering, or Terminating only after a pre-hook is released; the exact persistence order is covered in the next chapter. `postReady` does not block entry into Running; its `hook-state` is cleaned up after background processing.
 
-Patio 按 signalLabel 的 key/value 匹配操作，不根据 `hook-state` 选择 Callback。因此，`preUpdate` 和 `preDelete` 可以复用同一个下线 signalLabel；旧 signalLabel 仍在时，仅改变 `hook-state` 不会阻止它被匹配。
+Patio matches operations by signalLabel key/value, not by `hook-state`. `preUpdate` and `preDelete` can therefore reuse the same offboarding signalLabel. While an old signalLabel remains, changing only `hook-state` does not prevent it from matching.
 
-运行时 `hook-state` 和 signalLabel 在 RI labels 上维护，与 `spec.lifecycle` 中的声明式配置分开保存。普通 metadata 同步不得增删这些运行时 signalLabel，以免覆盖当前执行进度。
+Runtime `hook-state` and signalLabels are maintained on RI labels, separately from the declarative configuration in `spec.lifecycle`. Ordinary metadata synchronization must not add or remove these runtime signalLabels, so it cannot overwrite current execution progress.
 
-## 06 · 一次 Update 的完整时序 {#update-sequence}
+## 06 · Complete Sequence for One Update {#update-sequence}
 
-下图展示一次更新中 `preUpdate signalLabel` 和 `postReady signalLabel` 的写入与清除。前面的配置示例为每个 Hook 设置了两个 signalLabel，更新前需要等待两项都放行。图 3 展示信号的传递路径，下图按时间顺序展示各组件的操作。
+The diagram below shows the writing and clearing of `preUpdate signalLabels` and `postReady signalLabels` during one update. The configuration examples above set two signalLabels for each hook, so an update waits for both to be released. Figure 3 showed signal delivery; this diagram shows component operations in time order.
 
-<div className="proposal-sequence" role="region" aria-label="Update 协作时序，可横向滚动" tabIndex={0}>
+<div className="proposal-sequence" role="region" aria-label="Update collaboration sequence, horizontally scrollable" tabIndex={0}>
 
 ```mermaid
 sequenceDiagram
     participant C as RI Controller
-    participant RI as RI 对象
+    participant RI as RI object
     participant E as Patio / Other Hook Executor
-    participant P as 业务 Pod
-    C->>RI: 同批写入 state=PreUpdate 与 preUpdate signalLabel
+    participant P as business Pod
+    C->>RI: atomically write state=PreUpdate and preUpdate signalLabels
     C->>RI: phase=Updating
-    E->>RI: 观察前置阶段与匹配 signalLabel
-    E->>P: 执行 preUpdate：摘流、排空
-    Note over E,P: 失败时保留 signalLabel 并重试
-    E->>RI: 前置成功，清除 preUpdate signalLabel
-    C->>RI: 所有 preUpdate signalLabel 不再匹配
-    C->>RI: 切换 hook-state=Updating
-    C->>P: 执行原地更新或重建 Pod
-    Note right of C: 目标更新完成，<br/>达到工作负载 Ready
-    C->>RI: 同批写入 state=PostReady 与 postReady signalLabel
-    C->>RI: 立即切换 Running
-    E->>RI: 观察 postReady 与匹配 signalLabel
-    Note over C: controller 不等待业务结果
-    E->>P: 异步执行 postReady：验收与注册
-    E->>RI: 后台完成或取消，清除 postReady signalLabel
+    E->>RI: observe pre-stage and matching signalLabels
+    E->>P: execute preUpdate: remove from traffic and drain
+    Note over E,P: on failure, keep signalLabels and retry
+    E->>RI: after pre-stage success, clear preUpdate signalLabels
+    C->>RI: all preUpdate signalLabels no longer match
+    C->>RI: switch hook-state=Updating
+    C->>P: execute in-place update or rebuild Pods
+    Note right of C: target update complete and<br/>workload Ready
+    C->>RI: atomically write state=PostReady and postReady signalLabels
+    C->>RI: immediately switch to Running
+    E->>RI: observe postReady and matching signalLabels
+    Note over C: controller does not wait for business result
+    E->>P: asynchronously execute postReady: validation and registration
+    E->>RI: after background completion or cancellation, clear postReady signalLabels
 ```
 
 </div>
 
-关键规则：
+Key rules:
 
-1. **state 与 signalLabel 同批写入**：进入 hook 时一次写入，不新增额外步骤；前置 signalLabel 等待期间不重复补回，postReady 可幂等写入已有 signalLabel。
-2. **不能省略持久状态**：executor 清除 `preUpdate signalLabel` 后，controller 不能立即清空 hook-state，否则重启后无法区分“尚未进入 PreUpdate”和“已经放行”；必须先保留 PreUpdate＋无 signalLabel，再显式切换 Updating。
-3. **postReady 不阻塞**：工作负载 Ready 后 controller 立即进入 Running；executor 在后台异步验收与注册，完成后清除 `postReady signalLabel`，controller 再清理 hook-state。
-4. **职责边界**：controller 不执行具体业务逻辑，executor 不修改工作负载 spec；executor 完成或决定放行后清除自己负责的 signalLabel，同步失败时保留 signalLabel 并自行退避重试。
+1. **Write state and signalLabels atomically**: they are written together when entering a hook, adding no extra step. During pre-signal waiting, labels are not repeatedly restored. postReady may idempotently write an existing signalLabel.
+2. **Persistent state cannot be omitted**: after the executor clears `preUpdate signalLabels`, the controller cannot immediately clear hook-state. Otherwise it could not distinguish “not yet entered PreUpdate” from “already released” after a restart. It must first preserve PreUpdate with no signalLabels, then explicitly switch to Updating.
+3. **postReady does not block**: after the workload is Ready, the controller immediately enters Running. The executor asynchronously validates and registers in the background, then clears `postReady signalLabels`, after which the controller cleans up hook-state.
+4. **Responsibility boundaries**: the controller performs no concrete business logic, and the executor does not modify workload specs. After completing an operation or deciding to release it, the executor clears the signalLabel it owns; if synchronization fails, it keeps the signalLabel and retries with its own backoff.
 
 </div>

@@ -20,7 +20,17 @@ const config = {
 
   i18n: {
     defaultLocale: "en",
-    locales: ["en"],
+    locales: ["en", "zh-CN"],
+    localeConfigs: {
+      en: {
+        label: "English",
+        htmlLang: "en-US",
+      },
+      "zh-CN": {
+        label: "简体中文",
+        htmlLang: "zh-CN",
+      },
+    },
   },
 
   // SEO: Organization structured data
@@ -88,8 +98,8 @@ const config = {
         id: "proposal",
         path: "proposal",
         routeBasePath: "proposal",
-        blogTitle: "RBG 设计提案",
-        blogDescription: "RBG 的设计讨论、生命周期协作与技术提案。",
+        blogTitle: "RBG Proposals",
+        blogDescription: "RBG design discussions, lifecycle collaboration, and technical proposals.",
         blogSidebarTitle: "Proposals",
         blogSidebarCount: "ALL",
         showReadingTime: true,
@@ -135,6 +145,10 @@ const config = {
             to: "/proposal",
             label: "Proposal",
             position: "left",
+          },
+          {
+            type: "localeDropdown",
+            position: "right",
           },
           {
             href: "https://github.com/sgl-project/rbg",

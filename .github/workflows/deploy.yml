@@ -41,6 +41,9 @@ jobs:
           cat /home/runner/.npm/_logs/*.log || echo "No log files found"
 
       - name: Build website
+        # A single build compiles all locales (en at /, zh-CN under /zh-CN/)
+        # with correct cross-locale links. Separate per-locale builds would
+        # produce wrong locale prefixes and break the language switcher.
         run: npm run build
 
       - name: Deploy to GitHub Pages

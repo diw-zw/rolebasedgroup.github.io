@@ -1,0 +1,14 @@
+{
+  "title": {
+    "message": "RBG 设计提案",
+    "description": "The title for the blog used in SEO"
+  },
+  "description": {
+    "message": "RBG 的设计讨论、生命周期协作与技术提案。",
+    "description": "The description for the blog used in SEO"
+  },
+  "sidebar.title": {
+    "message": "提案列表",
+    "description": "The label for the left sidebar"
+  }
+}
