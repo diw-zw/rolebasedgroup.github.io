@@ -11,6 +11,16 @@ The website provides documentation for [RBG (RoleBasedGroup)](https://github.com
 This site supports English and Simplified Chinese (`zh-Hans`).
 
 - Use the language dropdown in the top-right navbar to switch locales.
+- The Docusaurus dev server runs **one locale at a time**:
+
+  ```bash
+  npm run start        # English dev server
+  npm run start:zh     # Simplified Chinese dev server
+  ```
+
+  Cross-locale switching from the navbar dropdown does not work in dev (the
+  other locale's routes are not served by that process). Language switching
+  works correctly in the production build.
 - English content lives in `docs/`, `blog/`, and `proposal/`.
 - Chinese content lives under `i18n/zh-Hans/` (docs, blog, and proposal plugins).
 - Core docs (introduction, installation, quick start, architecture, multi-roles)
@@ -23,11 +33,11 @@ This site supports English and Simplified Chinese (`zh-Hans`).
   npm run write-translations -- --locale zh-Hans
   ```
 
-Build both locales for production:
+Build for production (a single build compiles all locales: English at `/` and
+Chinese under `/zh-Hans/`, with correct cross-locale links):
 
 ```bash
-npm run build -- --locale en --out-dir build
-npm run build -- --locale zh-Hans --out-dir build/zh-Hans
+npm run build
 ```
 
 ## Installation

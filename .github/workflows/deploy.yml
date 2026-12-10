@@ -41,9 +41,10 @@ jobs:
           cat /home/runner/.npm/_logs/*.log || echo "No log files found"
 
       - name: Build website
-        run: |
-          npm run build -- --locale en --out-dir build
-          npm run build -- --locale zh-Hans --out-dir build/zh-Hans
+        # A single build compiles all locales (en at /, zh-Hans under /zh-Hans/)
+        # with correct cross-locale links. Separate per-locale builds would
+        # produce wrong locale prefixes and break the language switcher.
+        run: npm run build
 
       - name: Deploy to GitHub Pages
         uses: peaceiris/actions-gh-pages@v4
