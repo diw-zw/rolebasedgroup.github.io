@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 540" role="img" aria-labelledby="title desc">
+  <title id="title">RBG Controller and Patio collaborate through labels</title>
+  <desc id="desc">Using pre-update offboarding and cache saving as the example, the top arrow goes from the RBG Controller to Patio: the controller writes patio.com/router: offboard and patio.com/kv-cache: dump labels to ask Patio to run operations. Patio offboards the service, drains requests, and saves KVCache; after each operation succeeds and the matching RI label is confirmed cleared, it continues. The bottom return arrow points to the RBG Controller, showing that the controller confirms both labels are cleared and continues updating Pods. An RI is an instance managed by RBG.</desc>
+  <defs>
+    <style>
+      text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; }
+      .title { fill: #17233d; font-size: 25px; font-weight: 700; }
+      .sub { fill: #596981; font-size: 15px; }
+      .name { fill: #17233d; font-size: 21px; font-weight: 650; text-anchor: middle; }
+      .detail { fill: #596981; font-size: 15px; text-anchor: middle; }
+      .label { fill: #4f46c9; font-size: 16px; font-weight: 650; text-anchor: middle; }
+      .code { fill: #4f46c9; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 17px; }
+      .node { fill: white; stroke: #ccd6e6; stroke-width: 1.5; }
+      .notify { fill: none; stroke: #5b55cf; stroke-width: 2; marker-end: url(#blue); }
+      .ack { fill: none; stroke: #168171; stroke-width: 2; stroke-dasharray: 7 5; marker-end: url(#green); }
+    </style>
+    <marker id="blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#5b55cf"/></marker>
+    <marker id="green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#168171"/></marker>
+  </defs>
+  <rect width="1120" height="540" rx="20" fill="#f8fafc"/>
+  <text class="title" x="28" y="43">RBG Controller and Patio collaborate through labels</text>
+  <text class="sub" x="28" y="70">Pre-update service offboarding, request draining, and cache saving</text>
+
+  <path class="notify" d="M178 156 V118 H942 V156"/>
+  <text class="label" x="560" y="106">Write RI labels to ask Patio to run external operations</text>
+
+  <rect x="40" y="160" width="276" height="264" rx="16" fill="#eeefff" stroke="#d4d7f7"/>
+  <text class="name" x="178" y="198">RBG Controller</text>
+  <text class="detail" x="178" y="224">Controls workload updates</text>
+  <rect class="node" x="60" y="248" width="236" height="150" rx="12"/>
+  <text class="name" x="178" y="280">Write operation labels</text>
+  <text class="detail" x="178" y="307">Wait for offboarding</text>
+  <text class="detail" x="178" y="329">and cache saving</text>
+  <path d="M80 346 H276" stroke="#d8e0ec"/>
+  <text class="name" x="178" y="371">Continue Pod updates</text>
+  <text class="detail" x="178" y="393">Run after both labels clear</text>
+
+  <rect class="node" x="354" y="232" width="412" height="116" rx="12"/>
+  <text class="label" x="560" y="260">Labels that notify Patio</text>
+  <text class="code" x="388" y="294">patio.com/router: offboard</text>
+  <text class="code" x="388" y="326">patio.com/kv-cache: dump</text>
+
+  <rect x="804" y="160" width="276" height="264" rx="16" fill="#eaf8f4" stroke="#bfe2d8"/>
+  <text class="name" x="942" y="198">Patio</text>
+  <text class="detail" x="942" y="224">Runs configured callbacks</text>
+  <rect class="node" x="824" y="244" width="236" height="76" rx="12"/>
+  <text class="name" x="942" y="276">Offboard and drain</text>
+  <text class="detail" x="942" y="304">router_offboard</text>
+  <path class="notify" d="M942 324 V338"/>
+  <rect class="node" x="824" y="344" width="236" height="66" rx="12"/>
+  <text class="name" x="942" y="372">Save KVCache</text>
+  <text class="detail" x="942" y="396">kv_cache_dump</text>
+
+  <path class="ack" d="M942 428 V474 H178 V428"/>
+  <rect x="308" y="454" width="504" height="40" rx="20" fill="#eaf8f4"/>
+  <text x="560" y="480" text-anchor="middle" fill="#136c60" font-size="16" font-weight="650">After each operation, clear the matching RI label through the API</text>
+  <text class="sub" x="28" y="522">Labels live on the RI (RoleInstance); the return arrow means the controller observed cleared labels.</text>
+</svg>

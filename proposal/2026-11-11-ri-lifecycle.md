@@ -32,8 +32,8 @@ This proposal lets users declare, in their RBG definition, external operations t
 ### Service update and deletion requirements
 
 <figure className="proposal-figure">
-  <a href="/img/ri-lifecycle-journey.svg" target="_blank" rel="noopener noreferrer" aria-label="Open the service update and deletion flow diagram in a new tab">
-    <img src="/img/ri-lifecycle-journey.svg" alt="The top row shows an update: take the service offline and drain requests, save KVCache, update the service and wait for readiness, restore KVCache, then onboard again. The bottom row shows deletion: take the service offline and drain requests, save KVCache, then stop the service." width="1120" height="486" />
+  <a href="/img/ri-lifecycle-journey.en.svg" target="_blank" rel="noopener noreferrer" aria-label="Open the service update and deletion flow diagram in a new tab">
+    <img src="/img/ri-lifecycle-journey.en.svg" alt="The top row shows an update: take the service offline and drain requests, save KVCache, update the service and wait for readiness, restore KVCache, then onboard again. The bottom row shows deletion: take the service offline and drain requests, save KVCache, then stop the service." width="1120" height="486" />
   </a>
   <figcaption>Figure 1 · Service update and deletion flow</figcaption>
 </figure>
@@ -43,8 +43,8 @@ This example requires KVCache to be saved before both updates and deletions. “
 ### Implementing it with RBG and Patio
 
 <figure className="proposal-figure">
-  <a href="/img/ri-marker-roundtrip.svg" target="_blank" rel="noopener noreferrer" aria-label="Open the diagram of the RBG Controller and Patio label round trip in a new tab">
-    <img src="/img/ri-marker-roundtrip.svg" alt="The RBG Controller writes offboarding and cache-saving labels, Patio performs the corresponding operations and clears the labels. A return arrow points to the controller, which continues the update after both labels are cleared." width="1120" height="540" loading="lazy" />
+  <a href="/img/ri-marker-roundtrip.en.svg" target="_blank" rel="noopener noreferrer" aria-label="Open the diagram of the RBG Controller and Patio label round trip in a new tab">
+    <img src="/img/ri-marker-roundtrip.en.svg" alt="The RBG Controller writes offboarding and cache-saving labels, Patio performs the corresponding operations and clears the labels. A return arrow points to the controller, which continues the update after both labels are cleared." width="1120" height="540" loading="lazy" />
   </a>
   <figcaption>Figure 2 · Using pre-update operations as the example: the RBG Controller writes a label to notify Patio, Patio clears the label after completing the operation, and the controller continues after observing the change.</figcaption>
 </figure>
@@ -136,8 +136,8 @@ The `start` and `end` entries in the configuration apply to Patio process startu
 ## 03 · How RBG and Patio Pass Operation Signals {#collaboration}
 
 <figure className="proposal-figure">
-  <a href="/img/ri-marker-delivery.svg" target="_blank" rel="noopener noreferrer" aria-label="Open the signalLabel notification and completion confirmation path diagram in a new tab">
-    <img src="/img/ri-marker-delivery.svg" alt="The RI Controller writes RI signalLabels and notifies the Patio Executor through Pod labels and a Downward API file. The Executor invokes Callbacks and clears the RI signalLabels through the API after success; the controller observes the change. Callbacks do not maintain signalLabels, and the notification file remains read-only." width="1120" height="512" loading="lazy" />
+  <a href="/img/ri-marker-delivery.en.svg" target="_blank" rel="noopener noreferrer" aria-label="Open the signalLabel notification and completion confirmation path diagram in a new tab">
+    <img src="/img/ri-marker-delivery.en.svg" alt="The RI Controller writes RI signalLabels and notifies the Patio Executor through Pod labels and a Downward API file. The Executor invokes Callbacks and clears the RI signalLabels through the API after success; the controller observes the change. Callbacks do not maintain signalLabels, and the notification file remains read-only." width="1120" height="512" loading="lazy" />
   </a>
   <figcaption>Figure 3 · signalLabels notify Patio through a file; operations are confirmed by clearing them through the API.</figcaption>
 </figure>
@@ -159,8 +159,8 @@ Adding and removing signalLabels must both be synchronized to Pod labels and ref
 ### Event execution flow
 
 <figure className="proposal-figure">
-  <a href="/img/event-handler-flow.svg" target="_blank" rel="noopener noreferrer" aria-label="Open the Patio event execution flow diagram in a new tab">
-    <img src="/img/event-handler-flow.svg" alt="Patio registers Callbacks when it starts, loads configuration, and executes start. It then receives signalLabel notifications, matches and executes Callbacks, clears the corresponding RI signalLabels after completion, and continues listening. It executes end at termination." width="1400" height="500" loading="lazy" />
+  <a href="/img/event-handler-flow.en.svg" target="_blank" rel="noopener noreferrer" aria-label="Open the Patio event execution flow diagram in a new tab">
+    <img src="/img/event-handler-flow.en.svg" alt="Patio registers Callbacks when it starts, loads configuration, and executes start. It then receives signalLabel notifications, matches and executes Callbacks, clears the corresponding RI signalLabels after completion, and continues listening. It executes end at termination." width="1400" height="500" loading="lazy" />
   </a>
   <figcaption>Figure 4 · Patio startup, hook processing, and exit flow.</figcaption>
 </figure>
@@ -305,8 +305,8 @@ When a termination signal is received, `end_callbacks` run in order within a bou
 ### RI lifecycle phases
 
 <figure className="proposal-figure">
-  <a href="/img/ri-phase-state-machine.svg" target="_blank" rel="noopener noreferrer" aria-label="Open the RI phase state machine in a new tab">
-    <img src="/img/ri-phase-state-machine.svg" alt="After an RI is created it enters Running. Running can enter Updating or Recovering and return to Running after completion. An update may begin during recovery, and any non-terminal state may enter Terminating because the instance is deleted." width="1000" height="350" loading="lazy" />
+  <a href="/img/ri-phase-state-machine.en.svg" target="_blank" rel="noopener noreferrer" aria-label="Open the RI phase state machine in a new tab">
+    <img src="/img/ri-phase-state-machine.en.svg" alt="After an RI is created it enters Running. Running can enter Updating or Recovering and return to Running after completion. An update may begin during recovery, and any non-terminal state may enter Terminating because the instance is deleted." width="1000" height="350" loading="lazy" />
   </a>
   <figcaption>Figure 5 · The five RI phases and their transitions; the dashed transitions indicate instance deletion.</figcaption>
 </figure>
