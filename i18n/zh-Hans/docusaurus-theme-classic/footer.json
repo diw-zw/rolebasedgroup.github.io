@@ -44,7 +44,7 @@
     "description": "The label of footer link with label=GitHub linking to https://github.com/sgl-project/rbg"
   },
   "copyright": {
-    "message": "Copyright © 2026 RoleBasedGroup. Built with Docusaurus.",
+    "message": "版权所有 © 2026 RoleBasedGroup。使用 Docusaurus 构建。",
     "description": "The footer copyright"
   }
 }
