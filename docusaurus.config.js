@@ -20,13 +20,13 @@ const config = {
 
   i18n: {
     defaultLocale: "en",
-    locales: ["en", "zh-Hans"],
+    locales: ["en", "zh-CN"],
     localeConfigs: {
       en: {
         label: "English",
         htmlLang: "en-US",
       },
-      "zh-Hans": {
+      "zh-CN": {
         label: "简体中文",
         htmlLang: "zh-CN",
       },
