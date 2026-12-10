@@ -1,30 +1,30 @@
 ---
 id: monitoring
-title: Monitoring
+title: 监控
 ---
 
-# Monitoring
+# 监控
 
-RBG workloads are standard Kubernetes Pods with RBG-specific labels, so you can monitor them with any Prometheus-compatible stack.
+RBG 工作负载就是带 RBG 专属标签的标准 Kubernetes Pod，因此可以用任何兼容 Prometheus 的技术栈进行监控。
 
-## Prerequisites
+## 前置条件
 
-- Kubernetes 1.28 or newer.
-- Prometheus Operator or another scraper that can discover Pod metrics endpoints.
-- An inference engine that exposes Prometheus metrics.
+- Kubernetes 1.28 或更高版本。
+- Prometheus Operator 或其他能发现 Pod 指标端点的抓取器。
+- 暴露 Prometheus 指标的推理引擎。
 
-## Metrics
+## 指标
 
-SGLang and vLLM expose Prometheus metrics that can be scraped:
+SGLang 和 vLLM 都暴露可抓取的 Prometheus 指标：
 
-- **SGLang**: Metrics on port 9090, including request latency, token throughput, and GPU utilization.
-- **vLLM**: Metrics on port 8000 via the `/metrics` endpoint.
+- **SGLang**：指标位于 9090 端口，包括请求延迟、token 吞吐和 GPU 利用率。
+- **vLLM**：通过 8000 端口的 `/metrics` 端点暴露指标。
 
-Configure your scraper to target the Pods created by RBG.
+将抓取器配置为指向 RBG 创建的 Pod 即可。
 
 ## PodMonitor
 
-If you use the Prometheus Operator, create a `PodMonitor` for the Pods owned by your RoleBasedGroup:
+如果使用 Prometheus Operator，可以为 RoleBasedGroup 拥有的 Pod 创建 `PodMonitor`：
 
 ```yaml
 apiVersion: monitoring.coreos.com/v1
@@ -55,17 +55,17 @@ spec:
           targetLabel: pod
 ```
 
-The exact metric port name depends on your Pod template. In the examples above, the container port is named `metrics`.
+具体的指标端口名取决于你的 Pod 模板。上面的示例中容器端口名为 `metrics`。
 
 ## Grafana
 
-Install Prometheus and Grafana following the [SGLang monitoring documentation](https://github.com/sgl-project/sglang/blob/main/examples/monitoring/README.md).
+按照 [SGLang 监控文档](https://github.com/sgl-project/sglang/blob/main/examples/monitoring/README.md)安装 Prometheus 和 Grafana。
 
-- Grafana: `http://localhost:3000`
-- Prometheus: `http://localhost:9090`
+- Grafana：`http://localhost:3000`
+- Prometheus：`http://localhost:9090`
 
-If you already have Prometheus running, import the [SGLang Grafana dashboard](https://github.com/sgl-project/sglang/blob/main/examples/monitoring/grafana/dashboards/json/sglang-dashboard.json).
+如果已有 Prometheus 在运行，可以直接导入 [SGLang Grafana 面板](https://github.com/sgl-project/sglang/blob/main/examples/monitoring/grafana/dashboards/json/sglang-dashboard.json)。
 
-## Example
+## 示例
 
-The `PodMonitor` YAML above is a complete example; adjust the selector and metric port to match your workload.
+上面的 `PodMonitor` YAML 就是完整示例；按你的工作负载调整 selector 和指标端口即可。

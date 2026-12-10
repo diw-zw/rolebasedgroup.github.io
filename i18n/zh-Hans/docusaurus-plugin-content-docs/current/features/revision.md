@@ -3,9 +3,9 @@ id: revision
 title: Revision
 ---
 
-ControllerRevisions are used to store the historical spec of RBG (RoleBasedGroup) objects, serving to determine whether the RBG itself or the workloads it manages have changed. You can inspect the ControllerRevisions of an RBG to retrieve its historical configurations. This feature is enabled by default without requiring additional configuration.
+ControllerRevision 用于保存 RBG（RoleBasedGroup）对象的历史 spec，用于判断是 RBG 本身还是它管理的工作负载发生了变化。你可以查看某个 RBG 的 ControllerRevision 来获取其历史配置。该功能默认开启，无需额外配置。
 
-For example, after applying [RBG Base](https://github.com/sgl-project/rbg/tree/main/examples/basic/rbg/base.yaml), the RBG will automatically create ControllerRevisions.
+例如，应用 [RBG Base](https://github.com/sgl-project/rbg/tree/main/examples/basic/rbg/base.yaml) 后，RBG 会自动创建 ControllerRevision。
 
 ```yaml
 apiVersion: apps/v1
@@ -46,7 +46,7 @@ data:
                     - containerPort: 8080
 ```
 
-The Role workload objects created by RBG will carry revision hash label.
+RBG 创建的角色工作负载对象会带有 revision 哈希标签。
 
 ```yaml
 apiVersion: apps/v1
@@ -70,13 +70,13 @@ metadata:
   name: nginx-cluster-leader
 ```
 
-## Labels Reference
+## 标签参考
 
-| Label Key | Description |
+| 标签键 | 说明 |
 |-----------|-------------|
-| `rbg.workloads.x-k8s.io/group-revision` | Revision hash of the RBG object |
-| `rbg.workloads.x-k8s.io/group-name` | Name of the RoleBasedGroup |
-| `rbg.workloads.x-k8s.io/role-name` | Name of the role |
-| `rbg.workloads.x-k8s.io/role-revision-<role>` | Revision hash of the specific role |
+| `rbg.workloads.x-k8s.io/group-revision` | RBG 对象的 revision 哈希 |
+| `rbg.workloads.x-k8s.io/group-name` | RoleBasedGroup 名称 |
+| `rbg.workloads.x-k8s.io/role-name` | 角色名称 |
+| `rbg.workloads.x-k8s.io/role-revision-<role>` | 具体角色的 revision 哈希 |
 
-See [Labels, Annotations and Environment Variables](/docs/reference/variables) for complete reference.
+完整参考请见[标签、注解与环境变量](/docs/reference/variables)。

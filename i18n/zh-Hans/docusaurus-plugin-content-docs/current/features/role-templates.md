@@ -1,21 +1,21 @@
 ---
 id: role-templates
-title: Role Templates
+title: 角色模板
 ---
 
-Role templates allow you to define reusable Pod templates at the RoleBasedGroup level and reference them in multiple roles. This reduces YAML duplication and enables consistent configurations across roles.
+角色模板（Role Templates）允许你在 RoleBasedGroup 层级定义可复用的 Pod 模板，并在多个角色中引用。这样可以减少 YAML 重复，并保证各角色配置一致。
 
-## Overview
+## 概述
 
-In v1alpha2, you can define `roleTemplates` in the RoleBasedGroup spec and reference them in roles via `templateRef`. This is useful when:
+在 v1alpha2 中，可以在 RoleBasedGroup spec 中定义 `roleTemplates`，并通过 `templateRef` 在角色中引用。适用场景：
 
-- Multiple roles share similar pod configurations
-- You want to reduce YAML duplication
-- Base template with role-specific overrides
+- 多个角色共享相似的 Pod 配置
+- 希望减少 YAML 重复
+- 基础模板 + 角色级差异化覆盖
 
-## Defining Role Templates
+## 定义角色模板
 
-Templates are defined at the top level of RoleBasedGroup spec:
+模板定义在 RoleBasedGroup spec 的顶层：
 
 ```yaml
 apiVersion: workloads.x-k8s.io/v1alpha2
@@ -23,7 +23,7 @@ kind: RoleBasedGroup
 metadata:
   name: rbg-with-templates
 spec:
-  # Define reusable templates
+  # 定义可复用模板
   roleTemplates:
     - name: nginx-base
       template:
@@ -59,18 +59,18 @@ spec:
                     - containerPort: 8080
 ```
 
-## Template Reference
+## 模板引用
 
-The `templateRef` field supports:
+`templateRef` 字段支持：
 
-| Field | Description |
+| 字段 | 说明 |
 |-------|-------------|
-| `name` | Name of the roleTemplate to reference |
-| `patch` | Strategic merge patch to apply on top of template |
+| `name` | 引用的 roleTemplate 名称 |
+| `patch` | 在模板之上应用的 strategic merge patch |
 
-## Using Templates with Patch
+## 使用带 Patch 的模板
 
-Templates can be customized per role using the `patch` field:
+可以使用 `patch` 字段按角色自定义模板：
 
 ```yaml
 roleTemplates:
@@ -119,12 +119,12 @@ roles:
                     nvidia.com/gpu: "2"
 ```
 
-The patch is applied as a strategic merge:
-- Add new fields not in base template
-- Override existing fields in base template
-- Lists are merged based on merge key (e.g., `name` for containers)
+patch 以 strategic merge 方式应用：
+- 添加基础模板中不存在的新字段
+- 覆盖基础模板中的已有字段
+- 列表基于 merge key 合并（例如容器的 `name`）
 
-## Complete Example
+## 完整示例
 
 ```yaml
 apiVersion: workloads.x-k8s.io/v1alpha2
@@ -132,7 +132,7 @@ kind: RoleBasedGroup
 metadata:
   name: rbg-with-roletemplates
 spec:
-  # Define reusable templates shared by multiple roles
+  # 定义多个角色共享的可复用模板
   roleTemplates:
     - name: nginx-base
       template:
@@ -149,14 +149,14 @@ spec:
                   cpu: "100m"
 
   roles:
-    # Role referencing a template directly (no patch)
+    # 直接引用模板的角色（无 patch）
     - name: frontend
       replicas: 2
       standalonePattern:
         templateRef:
           name: nginx-base
 
-    # Role referencing a template with role-specific overrides
+    # 引用模板并带角色级覆盖的角色
     - name: backend
       replicas: 3
       dependencies: ["frontend"]
@@ -172,15 +172,15 @@ spec:
                       name: http
                   resources:
                     requests:
-                      memory: "128Mi"  # Override base template
+                      memory: "128Mi"  # 覆盖基础模板
                       cpu: "200m"
 ```
 
-## Template with Different Patterns
+## 模板与不同形态
 
-Templates work with all workload patterns:
+模板可配合所有工作负载形态使用：
 
-### Standalone Pattern
+### Standalone 形态
 
 ```yaml
 standalonePattern:
@@ -188,7 +188,7 @@ standalonePattern:
     name: base-template
 ```
 
-### Leader-Worker Pattern
+### Leader-Worker 形态
 
 ```yaml
 leaderWorkerPattern:
@@ -204,9 +204,9 @@ leaderWorkerPattern:
               value: leader
 ```
 
-### Custom Components Pattern
+### 自定义组件形态
 
-`customComponentsPattern.components[]` in v1alpha2 does not support `templateRef`. Role templates can be referenced via `templateRef` in `standalonePattern` and `leaderWorkerPattern`, while custom components must define an inline `template`.
+v1alpha2 的 `customComponentsPattern.components[]` 不支持 `templateRef`。角色模板可通过 `standalonePattern` 和 `leaderWorkerPattern` 中的 `templateRef` 引用，而自定义组件必须定义内联 `template`。
 
 ```yaml
 customComponentsPattern:
@@ -223,13 +223,13 @@ customComponentsPattern:
                   value: "1"
 ```
 
-## Use Cases
+## 使用场景
 
-- **Multi-Role Inference**: Same base image with role-specific configs
-- **Environment Variables**: Different env vars per role from same template
-- **Resource Allocation**: Same container but different resource requests
-- **Port Configuration**: Different ports per role
+- **多角色推理**：同一基础镜像 + 角色专属配置
+- **环境变量**：基于同一模板为不同角色设置不同环境变量
+- **资源分配**：相同容器但不同资源请求
+- **端口配置**：每个角色不同端口
 
-## Examples
+## 示例
 
-- [RoleBasedGroup with RoleTemplates](https://github.com/sgl-project/rbg/tree/main/examples/basic/rbg/role-template/rbg-with-roletemplates.yaml)
+- [带 RoleTemplates 的 RoleBasedGroup](https://github.com/sgl-project/rbg/tree/main/examples/basic/rbg/role-template/rbg-with-roletemplates.yaml)

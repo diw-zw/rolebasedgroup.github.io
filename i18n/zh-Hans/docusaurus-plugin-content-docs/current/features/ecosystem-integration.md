@@ -1,22 +1,22 @@
 ---
 id: ecosystem-integration
-title: Ecosystem Integration
+title: 生态集成
 ---
 
-RoleBasedGroup integrates with various inference ecosystem components to enable advanced deployment patterns. This document covers integration with NVIDIA Dynamo and Mooncake KV Cache.
+RoleBasedGroup 可与多种推理生态组件集成，以支持高级部署模式。本文介绍与 NVIDIA Dynamo 和 Mooncake KV Cache 的集成。
 
-## NVIDIA Dynamo Integration
+## NVIDIA Dynamo 集成
 
-NVIDIA Dynamo is a distributed inference runtime that supports PD-disaggregated and aggregated deployment patterns. RoleBasedGroup provides native support for Dynamo SGLang runtime.
+NVIDIA Dynamo 是一个分布式推理运行时，支持 PD 分离和聚合式部署模式。RoleBasedGroup 原生支持 Dynamo SGLang 运行时。
 
-### Key Features
+### 核心特性
 
-- **K8s-native Service Discovery**: No external etcd required for component discovery
-- **PD Disaggregation**: Separate prefill and decode engines
-- **Aggregated Deployment**: Single engine with all-in-one architecture
-- **HPA Integration**: scalingAdapter for dynamic scaling
+- **Kubernetes 原生服务发现**：组件发现无需外部 etcd
+- **PD 分离部署**：Prefill 与 Decode 引擎分离
+- **聚合式部署**：单一引擎的一体化架构
+- **HPA 集成**：通过 scalingAdapter 支持动态伸缩
 
-### Dynamo Architecture
+### Dynamo 架构
 
 ```text
 ┌─────────────────────────────────────────────────────────────┐
@@ -39,7 +39,7 @@ NVIDIA Dynamo is a distributed inference runtime that supports PD-disaggregated 
 └─────────────────────────────────────────────────────────────┘
 ```
 
-### Deployment Example: PD-Disaggregated
+### 部署示例：PD 分离部署
 
 ```yaml
 apiVersion: workloads.x-k8s.io/v1alpha2
@@ -103,17 +103,17 @@ spec:
                     - --model-path=Qwen/Qwen3-0.6B
 ```
 
-### Prerequisites
+### 前置条件
 
-1. **Dynamo Runtime Image**: `nvcr.io/nvidia/ai-dynamo/sglang-runtime:1.0.1`
-2. **GPU Nodes**: CUDA-capable nodes with NVIDIA drivers
-3. **NATS Service**: Optional, for advanced KV routing features
-4. **DynamoWorkerMetadata CRD**: For K8s-native service discovery
-5. **RBAC Configuration**: Service account with discovery permissions
+1. **Dynamo 运行时镜像**：`nvcr.io/nvidia/ai-dynamo/sglang-runtime:1.0.1`
+2. **GPU 节点**：具备 NVIDIA 驱动的 CUDA 节点
+3. **NATS 服务**：可选，用于高级 KV 路由能力
+4. **DynamoWorkerMetadata CRD**：用于 Kubernetes 原生服务发现
+5. **RBAC 配置**：具备发现权限的 ServiceAccount
 
-### K8s-Native Service Discovery
+### Kubernetes 原生服务发现
 
-Dynamo supports Kubernetes-native service discovery without requiring external etcd:
+Dynamo 支持 Kubernetes 原生服务发现，无需引入外部 etcd：
 
 ```yaml
 env:
@@ -133,7 +133,7 @@ env:
         fieldPath: metadata.uid
 ```
 
-Services must have specific labels for discovery:
+Service 必须带有用于发现的具体标签：
 
 ```yaml
 metadata:
@@ -144,11 +144,11 @@ metadata:
     nvidia.com/dynamo-namespace: default
 ```
 
-## Mooncake KV Cache Integration
+## Mooncake KV Cache 集成
 
-Mooncake is a distributed KV cache system that enables KV cache reuse across inference instances, improving throughput and reducing latency.
+Mooncake 是一个分布式 KV Cache 系统，可在推理实例之间复用 KV Cache，从而提升吞吐并降低延迟。
 
-### Mooncake Architecture
+### Mooncake 架构
 
 ```text
 ┌─────────────────────────────────────────────────────────────┐
@@ -167,9 +167,9 @@ Mooncake is a distributed KV cache system that enables KV cache reuse across inf
 └─────────────────────────────────────────────────────────────┘
 ```
 
-### Standalone Mooncake Service
+### 独立 Mooncake 服务
 
-Deploy a shared Mooncake cluster for multiple inference services:
+为多个推理服务部署共享的 Mooncake 集群：
 
 ```yaml
 apiVersion: workloads.x-k8s.io/v1alpha2
@@ -217,9 +217,9 @@ spec:
                   command: ["python3", "-m", "mooncake.mooncake_store_service"]
 ```
 
-### Using Mooncake in Inference RBG
+### 在推理 RBG 中使用 Mooncake
 
-Configure inference pods to use the Mooncake service:
+配置推理 Pod 使用 Mooncake 服务：
 
 ```yaml
 env:
@@ -228,10 +228,10 @@ env:
   - name: MOONCAKE_TE_META_DATA_SERVER
     value: "http://s-mooncake-service-mooncake-master:8080/metadata"
   - name: MOONCAKE_PROTOCOL
-    value: "tcp"  # or "rdma" for RDMA networks
+    value: "tcp"  # RDMA 网络可设置为 "rdma"
 ```
 
-Enable hierarchical cache in SGLang:
+在 SGLang 中启用层级缓存：
 
 ```yaml
 args:
@@ -241,26 +241,26 @@ args:
 
 ### Mooncake Transfer Engine
 
-For vLLM with Mooncake KV transfer backend:
+在 vLLM 中使用 Mooncake KV Transfer 后端：
 
 ```yaml
 args:
   - --kv-transfer-config
   - '{"kv_connector":"MooncakeConnector","kv_role":"kv_producer"}'  # prefill
-  # or
+  # 或
   - '{"kv_connector":"MooncakeConnector","kv_role":"kv_consumer"}'  # decode
 ```
 
-### Mooncake Integration Benefits
+### Mooncake 集成收益
 
-- **KV Cache Reuse**: Share KV cache across multiple requests
-- **Reduced Latency**: Faster response for similar prompts
-- **Higher Throughput**: Efficient memory utilization
-- **Cost Savings**: Reduce GPU memory pressure
+- **KV Cache 复用**：在多个请求之间共享 KV Cache
+- **降低延迟**：相似 Prompt 可获得更快响应
+- **更高吞吐**：高效利用内存
+- **节约成本**：降低 GPU 显存压力
 
-## vLLM Integration
+## vLLM 集成
 
-vLLM can be deployed with RoleBasedGroup using standalonePattern:
+vLLM 可通过 standalonePattern 与 RoleBasedGroup 部署：
 
 ```yaml
 apiVersion: workloads.x-k8s.io/v1alpha2
@@ -288,9 +288,9 @@ spec:
                     nvidia.com/gpu: "1"
 ```
 
-## SGLang Integration
+## SGLang 集成
 
-SGLang can be deployed standalone or with tensor parallelism:
+SGLang 可独立部署，也可配合张量并行部署：
 
 ```yaml
 apiVersion: workloads.x-k8s.io/v1alpha2
@@ -316,23 +316,23 @@ spec:
                     nvidia.com/gpu: "1"
 ```
 
-## Examples
+## 示例
 
-### Dynamo Examples
+### Dynamo 示例
 
-- [Dynamo Aggregated Deployment](https://github.com/sgl-project/rbg/tree/main/examples/inference/ecosystem/dynamo/agg.yaml)
-- [Dynamo PD-Disaggregated](https://github.com/sgl-project/rbg/tree/main/examples/inference/ecosystem/dynamo/pd-disagg.yaml)
-- [Dynamo Multi-Node](https://github.com/sgl-project/rbg/tree/main/examples/inference/ecosystem/dynamo/agg-multi-nodes.yaml)
-- [Dynamo Infrastructure](https://github.com/sgl-project/rbg/tree/main/examples/inference/ecosystem/dynamo/) (etcd, nats)
+- [Dynamo 聚合式部署](https://github.com/sgl-project/rbg/tree/main/examples/inference/ecosystem/dynamo/agg.yaml)
+- [Dynamo PD 分离部署](https://github.com/sgl-project/rbg/tree/main/examples/inference/ecosystem/dynamo/pd-disagg.yaml)
+- [Dynamo 多节点部署](https://github.com/sgl-project/rbg/tree/main/examples/inference/ecosystem/dynamo/agg-multi-nodes.yaml)
+- [Dynamo 基础设施](https://github.com/sgl-project/rbg/tree/main/examples/inference/ecosystem/dynamo/)（etcd、nats）
 
-### Mooncake Examples
+### Mooncake 示例
 
-- [Standalone Mooncake Service](https://github.com/sgl-project/rbg/tree/main/examples/inference/ecosystem/mooncake/mooncake-store/standalone-mooncake-store.yaml)
-- [Mooncake Transfer Engine with vLLM](https://github.com/sgl-project/rbg/tree/main/examples/inference/ecosystem/mooncake/mooncake-transfer-engine/vllm-pd-disagg-with-mooncake-te.yaml)
-- [Mooncake Transfer Engine with SGLang](https://github.com/sgl-project/rbg/tree/main/examples/inference/ecosystem/mooncake/mooncake-transfer-engine/sgl-pd-disagg-with-mooncake-te.yaml)
-- [Mooncake KV Cache Reuse](https://github.com/sgl-project/rbg/tree/main/examples/inference/ecosystem/mooncake/mooncake-store/)
+- [独立 Mooncake 服务](https://github.com/sgl-project/rbg/tree/main/examples/inference/ecosystem/mooncake/mooncake-store/standalone-mooncake-store.yaml)
+- [vLLM 搭配 Mooncake Transfer Engine](https://github.com/sgl-project/rbg/tree/main/examples/inference/ecosystem/mooncake/mooncake-transfer-engine/vllm-pd-disagg-with-mooncake-te.yaml)
+- [SGLang 搭配 Mooncake Transfer Engine](https://github.com/sgl-project/rbg/tree/main/examples/inference/ecosystem/mooncake/mooncake-transfer-engine/sgl-pd-disagg-with-mooncake-te.yaml)
+- [Mooncake KV Cache 复用](https://github.com/sgl-project/rbg/tree/main/examples/inference/ecosystem/mooncake/mooncake-store/)
 
-### Infrastructure Examples
+### 基础设施示例
 
-- [ETCD Deployment](https://github.com/sgl-project/rbg/tree/main/examples/inference/ecosystem/dynamo/etcd.yaml)
-- [NATS Deployment](https://github.com/sgl-project/rbg/tree/main/examples/inference/ecosystem/dynamo/nats.yaml)
+- [ETCD 部署](https://github.com/sgl-project/rbg/tree/main/examples/inference/ecosystem/dynamo/etcd.yaml)
+- [NATS 部署](https://github.com/sgl-project/rbg/tree/main/examples/inference/ecosystem/dynamo/nats.yaml)

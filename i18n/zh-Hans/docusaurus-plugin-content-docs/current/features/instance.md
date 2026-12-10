@@ -1,20 +1,20 @@
 ---
 id: instance
-title: RoleInstance and RoleInstanceSet
+title: RoleInstance 与 RoleInstanceSet
 ---
 
-# RoleInstance and RoleInstanceSet
+# RoleInstance 与 RoleInstanceSet
 
-RBG v1alpha2 uses two native workload objects:
+RBG v1alpha2 使用两个原生工作负载对象：
 
-- **RoleInstanceSet** — the workload controller object created for each role.
-- **RoleInstance** — one inference instance owned by that set.
+- **RoleInstanceSet** — 为每个角色创建的工作负载控制器对象。
+- **RoleInstance** — 由该 Set 拥有的一个推理实例。
 
-A `RoleInstance` owns one or more Pods. A role or RoleInstanceSet may also create a headless Service for stable DNS names. It is the unit that RBG uses for rollout, restart, readiness, and status aggregation.
+一个 `RoleInstance` 拥有一个或多个 Pod。角色或 RoleInstanceSet 还可以创建 headless Service 以获得稳定 DNS 名称。它是 RBG 进行发布、重启、就绪判断和状态聚合的单元。
 
 ## RoleInstanceSet
 
-`RoleInstanceSet` is the workload that RBG creates for each role. It is not a generic Kubernetes StatefulSet or Deployment; it understands the role's pattern and the lifecycle of the RoleInstances it owns.
+`RoleInstanceSet` 是 RBG 为每个角色创建的工作负载。它不是通用的 Kubernetes StatefulSet 或 Deployment；它理解角色的形态（pattern）以及其拥有的 RoleInstance 的生命周期。
 
 ```yaml
 apiVersion: workloads.x-k8s.io/v1alpha2
@@ -38,17 +38,17 @@ spec:
                   image: example/inference:latest
 ```
 
-You normally do not create this object directly. RBG creates and manages it from the role definition in your RoleBasedGroup.
+通常不需要直接创建该对象。RBG 会根据 RoleBasedGroup 中的角色定义自动创建并管理它。
 
 ## RoleInstance
 
-`RoleInstance` represents one inference instance for a role.
+`RoleInstance` 表示某个角色的一个推理实例。
 
-Depending on the role pattern, a RoleInstance can own:
+根据角色形态不同，RoleInstance 可以拥有：
 
-- one Pod (`standalonePattern`),
-- one leader Pod and one or more worker Pods (`leaderWorkerPattern`),
-- a set of named component Pods (`customComponentsPattern`).
+- 一个 Pod（`standalonePattern`）；
+- 一个 leader Pod 和一个或多个 worker Pod（`leaderWorkerPattern`）；
+- 一组命名组件 Pod（`customComponentsPattern`）。
 
 ```yaml
 apiVersion: workloads.x-k8s.io/v1alpha2
@@ -69,20 +69,20 @@ spec:
               image: example/inference:latest
 ```
 
-## Readiness
+## 就绪状态
 
-RBG aggregates readiness from the RoleInstance to the RoleInstanceSet and then to the parent RoleBasedGroup.
+RBG 将就绪状态从 RoleInstance 聚合到 RoleInstanceSet，再聚合到父 RoleBasedGroup。
 
-| Field | Meaning |
+| 字段 | 含义 |
 |---|---|
-| `spec.readyPolicy` | How component readiness is aggregated. |
-| `spec.readinessGates` | Additional gates evaluated before the instance is Ready. |
-| `status.phase` | Current lifecycle phase. |
-| `status.conditions` | Standard conditions, including `RoleInstanceReady`. |
+| `spec.readyPolicy` | 组件就绪状态的聚合方式。 |
+| `spec.readinessGates` | 实例变为 Ready 前额外评估的门条件。 |
+| `status.phase` | 当前生命周期阶段。 |
+| `status.conditions` | 标准 conditions，包括 `RoleInstanceReady`。 |
 
-## Restart and recovery
+## 重启与恢复
 
-For multi-Pod RoleInstances, use `restartPolicyConfig` to control restart and recovery behavior:
+对于多 Pod 的 RoleInstance，使用 `restartPolicyConfig` 控制重启与恢复行为：
 
 ```yaml
 restartPolicyConfig:
@@ -93,21 +93,21 @@ restartPolicyConfig:
   maxGroupRestarts: 3
 ```
 
-See [Failure Handling](/docs/features/failure-handling) for the full restart and bounded group-recovery semantics.
+完整的重启与有限次组恢复语义请见[故障处理](/docs/features/failure-handling)。
 
-## In-place update
+## 原地更新
 
-RoleInstance supports in-place updates when only mutable Pod fields change, such as a container image. When the update is not in-place eligible, RBG falls back to recreating the Pod according to the role's rollout strategy.
+当仅可变 Pod 字段（例如容器镜像）发生变化时，RoleInstance 支持原地更新。当更新不满足原地更新条件时，RBG 会按照角色的发布策略回退为重建 Pod。
 
-See [Update Strategy](/docs/features/update-strategy) for the rollout policy.
+发布策略请见[更新策略](/docs/features/update-strategy)。
 
-## Headless Services
+## Headless Service
 
-Components within a RoleInstance can reference a headless Service for stable DNS names. This is useful for leader/worker and custom-component patterns where the components need to discover each other.
+RoleInstance 内的组件可以引用 headless Service 以获得稳定 DNS 名称。这对 leader/worker 和自定义组件形态很有用——这些组件之间需要相互发现。
 
-## Relation to RoleBasedGroup
+## 与 RoleBasedGroup 的关系
 
-You normally define the desired topology in a RoleBasedGroup. The controller then creates one RoleInstanceSet per role and one RoleInstance per replica:
+通常在 RoleBasedGroup 中定义期望拓扑，控制器随后为每个角色创建一个 RoleInstanceSet，并为每个副本创建一个 RoleInstance：
 
 ```mermaid
 flowchart LR
@@ -118,4 +118,4 @@ flowchart LR
     RI1 --> Pod1[Pods]
 ```
 
-Use [Workload Patterns](/docs/features/patterns) to choose how the Pods inside each RoleInstance are organized.
+使用[工作负载形态](/docs/features/patterns)来选择每个 RoleInstance 内部 Pod 的组织方式。

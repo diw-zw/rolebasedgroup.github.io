@@ -1,11 +1,11 @@
 ---
 id: vllm-pd
-title: vLLM PD-Disaggregated
+title: vLLM PD 分离部署
 ---
 
-# vLLM prefill/decode-disaggregated deployment
+# vLLM Prefill/Decode 分离部署
 
-For production PD-disaggregated vLLM, use the Mooncake transfer engine example.
+生产环境的 vLLM PD 分离部署，请参考 Mooncake 传输引擎示例。
 
 ```yaml
 apiVersion: workloads.x-k8s.io/v1alpha2
@@ -47,4 +47,4 @@ spec:
                     - '{"kv_connector":"MooncakeConnector","kv_role":"kv_consumer"}'
 ```
 
-Complete example: [`vllm-pd-disagg-with-mooncake-te.yaml`](https://github.com/sgl-project/rbg/blob/main/examples/inference/ecosystem/mooncake/mooncake-transfer-engine/vllm-pd-disagg-with-mooncake-te.yaml)
+完整示例：[`vllm-pd-disagg-with-mooncake-te.yaml`](https://github.com/sgl-project/rbg/blob/main/examples/inference/ecosystem/mooncake/mooncake-transfer-engine/vllm-pd-disagg-with-mooncake-te.yaml)

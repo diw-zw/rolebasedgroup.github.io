@@ -1,11 +1,11 @@
 ---
 id: sglang-pd
-title: SGLang PD-Disaggregated
+title: SGLang PD 分离部署
 ---
 
-# SGLang prefill/decode-disaggregated deployment
+# SGLang Prefill/Decode 分离部署
 
-Model prefill and decode as separate roles, then use `CoordinatedPolicy` if you need coordinated updates or scaling.
+将模型的 prefill 和 decode 建模为独立角色；如需协同更新或协同伸缩，再使用 `CoordinatedPolicy`。
 
 ```yaml
 apiVersion: workloads.x-k8s.io/v1alpha2
@@ -37,7 +37,7 @@ spec:
                   - --disaggregation-mode=decode
 ```
 
-Complete examples:
+完整示例：
 
 - [`pd-disagg-standalone.yaml`](https://github.com/sgl-project/rbg/blob/main/examples/inference/pd-disagg-standalone.yaml)
 - [`pd-disagg-leader-worker.yaml`](https://github.com/sgl-project/rbg/blob/main/examples/inference/pd-disagg-leader-worker.yaml)

@@ -1,18 +1,18 @@
 ---
 id: coordinated-policy
-title: Coordinated Policy
+title: 协同策略
 ---
 
-CoordinatedPolicy is a separate CRD introduced in v1alpha2 that enables coordinated operations across multiple roles in a RoleBasedGroup. This ensures that roles don't diverge too much during updates or scaling operations.
+CoordinatedPolicy 是 v1alpha2 引入的独立 CRD，用于在 RoleBasedGroup 的多个角色之间执行协同操作，确保角色在更新或扩缩容期间不会偏离过大。
 
-## Overview
+## 概述
 
-In complex multi-role deployments like PD-disaggregated inference, different roles (prefill, decode) need to stay synchronized during:
+在 PD 分离推理这类复杂多角色部署中，不同角色（prefill、decode）需要在以下过程中保持同步：
 
-- **Rolling Updates**: Prevent one role from updating too far ahead of others
-- **Scaling**: Ensure roles scale together to maintain balanced capacity
+- **滚动更新**：避免某个角色更新进度远超其他角色
+- **扩缩容**：确保角色一起伸缩，维持容量平衡
 
-CoordinatedPolicy provides `maxSkew` and `progression` controls to manage this coordination.
+CoordinatedPolicy 通过 `maxSkew` 和 `progression` 控制实现协同。
 
 ## CoordinatedPolicy CRD
 
@@ -34,26 +34,26 @@ spec:
           maxUnavailable: "10%"
 ```
 
-### Key Fields
+### 关键字段
 
-| Field | Description |
+| 字段 | 说明 |
 |-------|-------------|
-| `policies` | List of coordination policies to apply |
-| `policies[].name` | Name identifier for the policy |
-| `policies[].roles` | List of role names to coordinate |
-| `policies[].strategy` | Coordination strategy configuration |
+| `policies` | 要应用的协同策略列表 |
+| `policies[].name` | 策略名称标识 |
+| `policies[].roles` | 参与协同的角色名列表 |
+| `policies[].strategy` | 协同策略配置 |
 
-## Coordinated Rolling Update
+## 协同滚动更新
 
 ### maxSkew
 
-Controls the maximum allowed difference in update progress between coordinated roles:
+控制协同角色之间允许的最大更新进度差：
 
-- `"1%"`: At most 1% difference in progress
-- `"10%"`: Allows more divergence for faster updates
-- `1`: Absolute number of pods difference
+- `"1%"`：进度差最多 1%
+- `"10%"`：允许更大偏差，以换取更快更新
+- `1`：Pod 数量差的绝对值
 
-### Example: Coordinated Rolling Update
+### 示例：协同滚动更新
 
 ```yaml
 apiVersion: workloads.x-k8s.io/v1alpha2
@@ -107,23 +107,23 @@ spec:
           maxUnavailable: "10%"
 ```
 
-When the RoleBasedGroup is updated, the CoordinatedPolicy ensures:
-- Prefill and decode roles update in lockstep
-- The update progress difference stays within `maxSkew` bounds
-- At most `maxUnavailable` pods can be unavailable during update
+RoleBasedGroup 更新时，CoordinatedPolicy 保证：
+- prefill 与 decode 角色同步更新
+- 更新进度差保持在 `maxSkew` 范围内
+- 更新期间最多 `maxUnavailable` 个 Pod 不可用
 
-## Coordinated Scaling
+## 协同扩缩容
 
-Coordinated scaling ensures roles scale together during scale-out operations.
+协同扩缩容确保扩容时各角色共同扩容。
 
-### Progression Types
+### Progression 类型
 
-| Type | Description |
+| 类型 | 说明 |
 |------|-------------|
-| `OrderScheduled` | Proceed when pods are scheduled (faster, less safe) |
-| `OrderReady` | Proceed when pods are fully ready (slower, safer) |
+| `OrderScheduled` | Pod 完成调度后即推进（更快，安全性较低） |
+| `OrderReady` | Pod 完全就绪后推进（更慢，更安全） |
 
-### Example: Simple Coordinated Scaling
+### 示例：简单协同扩缩容
 
 ```yaml
 apiVersion: workloads.x-k8s.io/v1alpha2
@@ -171,9 +171,9 @@ spec:
           progression: OrderScheduled
 ```
 
-### Example: Safe Coordinated Scaling
+### 示例：安全协同扩缩容
 
-For critical deployments where you want to ensure pods are fully ready before proceeding:
+对于关键部署，希望 Pod 完全就绪后再继续推进：
 
 ```yaml
 apiVersion: workloads.x-k8s.io/v1alpha2
@@ -229,25 +229,22 @@ spec:
           progression: OrderReady
 ```
 
-With `OrderReady`:
-- All pods in a batch must be fully ready before the next batch starts
-- Safer for critical workloads but slower scale-out
-- `maxSkew: "5%"` ensures minimal divergence
+使用 `OrderReady` 时：
+- 同一批次内所有 Pod 必须完全就绪，下一批次才开始
+- 对关键工作负载更安全，但扩容更慢
+- `maxSkew: "5%"` 保证偏差最小
 
-When the same policy also configures `scheduling.gang`, a paced role is never held below its
-gang minimum: the batch would wait for readiness that the gang is withholding, while the gang
-waits for replicas the batch will not create. The gang minimum therefore overrides `maxSkew`
-for one step. See [Gang Scheduling](/docs/features/gang-scheduling#interaction-with-scaling).
+当同一策略还配置了 `scheduling.gang` 时，分批推进的角色不会被压制到低于 gang 最小值：批次会等待被 gang 扣留的就绪状态，而 gang 也在等待批次不会创建的副本，形成互相等待。因此 gang 最小值会在单步内覆盖 `maxSkew`。参见 [Gang 调度](/docs/features/gang-scheduling#interaction-with-scaling)。
 
-## Use Cases
+## 使用场景
 
-CoordinatedPolicy is essential for:
+CoordinatedPolicy 适用于：
 
-- **PD-Disaggregated Inference**: Prefill and decode must stay balanced
-- **Multi-Role Training**: Coordinator and workers need synchronized updates
-- **Production Deployments**: Minimize risk of capacity imbalance during updates
+- **PD 分离推理**：prefill 与 decode 必须保持平衡
+- **多角色训练**：协调器与 worker 需要同步更新
+- **生产部署**：将更新期间容量失衡的风险降到最低
 
-## Examples
+## 示例
 
-- [Coordinated Rolling Update](https://github.com/sgl-project/rbg/tree/main/examples/basic/coordinated-policy/coordinated-rolling-update.yaml)
-- [Coordinated Scaling](https://github.com/sgl-project/rbg/tree/main/examples/basic/coordinated-policy/coordinated-scaling.yaml)
+- [协同滚动更新](https://github.com/sgl-project/rbg/tree/main/examples/basic/coordinated-policy/coordinated-rolling-update.yaml)
+- [协同扩缩容](https://github.com/sgl-project/rbg/tree/main/examples/basic/coordinated-policy/coordinated-scaling.yaml)

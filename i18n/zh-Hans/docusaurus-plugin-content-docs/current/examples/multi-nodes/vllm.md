@@ -1,11 +1,11 @@
 ---
 id: vllm-multi
-title: vLLM Aggregated Multi Node
+title: vLLM 聚合多节点
 ---
 
-# vLLM aggregated multi-node deployment
+# vLLM 聚合多节点部署
 
-For tensor-parallel vLLM, use `leaderWorkerPattern` and set `size` to the tensor-parallel size.
+张量并行的 vLLM 请使用 `leaderWorkerPattern`，并将 `size` 设置为张量并行度。
 
 ```yaml
 apiVersion: workloads.x-k8s.io/v1alpha2
@@ -33,4 +33,4 @@ spec:
                   - --tensor-parallel-size=4
 ```
 
-RBG injects the leader address and worker index so distributed engines can form a process group without an external registry.
+RBG 会注入 leader 地址和 worker 序号，使分布式引擎无需外部注册中心即可建立进程组。

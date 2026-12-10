@@ -1,13 +1,13 @@
 ---
 id: update-strategy
-title: Update Strategy
+title: 更新策略
 ---
 
-Rolling update is important for online services with zero downtime. For LLM inference services, this is particularly critical. RoleBasedGroup supports multiple update strategies with fine-grained control.
+滚动更新对在线服务的零停机至关重要，对 LLM 推理服务尤其关键。RoleBasedGroup 支持多种更新策略，并提供细粒度控制。
 
-## Overview
+## 概述
 
-In v1alpha2, each role can configure its own `rolloutStrategy`:
+v1alpha2 中，每个角色都可以配置自己的 `rolloutStrategy`：
 
 ```yaml
 roles:
@@ -16,22 +16,22 @@ roles:
     rolloutStrategy:
       type: RollingUpdate
       rollingUpdate:
-        type: RecreatePod  # or InPlaceIfPossible
+        type: RecreatePod  # 或 InPlaceIfPossible
         maxUnavailable: 1
         maxSurge: 1
 ```
 
-## Update Types
+## 更新类型
 
-| Type | Description | Use Case |
+| 类型 | 说明 | 适用场景 |
 |------|-------------|----------|
-| `RecreatePod` | Delete old pods before creating new ones | Stateful workloads, GPU pods |
-| `InPlaceIfPossible` | Update pod spec without recreation if possible | Image updates, resource changes |
-| `InPlaceOnly` | **Deprecated.** Not separately implemented; behaves identically to `InPlaceIfPossible` | Use `InPlaceIfPossible` instead |
+| `RecreatePod` | 先删除旧 Pod 再创建新 Pod | 有状态工作负载、GPU Pod |
+| `InPlaceIfPossible` | 尽量原地更新 Pod spec，避免重建 | 镜像更新、资源变更 |
+| `InPlaceOnly` | **已废弃。** 未单独实现，行为与 `InPlaceIfPossible` 完全相同 | 改用 `InPlaceIfPossible` |
 
-### RecreatePod Strategy
+### RecreatePod 策略
 
-Deletes old pods and creates new ones. Safer for GPU workloads:
+删除旧 Pod 并创建新 Pod。对 GPU 工作负载更安全：
 
 ```yaml
 rolloutStrategy:
@@ -41,15 +41,11 @@ rolloutStrategy:
     maxUnavailable: 1
 ```
 
-Stateful RoleInstanceSet recreate rollouts and scale-down honor
-`spec.lifecycle.preDelete`. To hold deletion, the consumer must add a label
-matching `labelsHandler` or a finalizer listed in `finalizersHandler` to the
-RoleInstance before it enters `PreparingDelete`. The controller waits until
-the matching markers are removed before requesting deletion.
+有状态 RoleInstanceSet 的重建式发布和缩容会遵循 `spec.lifecycle.preDelete`。要阻塞删除，消费者必须在 RoleInstance 进入 `PreparingDelete` 前，为其添加与 `labelsHandler` 匹配的标签，或 `finalizersHandler` 中列出的 finalizer。控制器会等到匹配标记被移除后才请求删除。
 
-### InPlaceIfPossible Strategy
+### InPlaceIfPossible 策略
 
-Updates pods in-place when only certain fields change (image, resources). Faster updates with less disruption:
+当仅特定字段（镜像、资源）变化时原地更新 Pod。更新更快、干扰更小：
 
 ```yaml
 rolloutStrategy:
@@ -58,88 +54,72 @@ rolloutStrategy:
     type: InPlaceIfPossible
     maxUnavailable: 1
     inPlaceUpdateStrategy:
-      gracePeriodSeconds: 30  # Wait before forcing update
+      gracePeriodSeconds: 30  # 强制更新前的等待时间
 ```
 
-**Supported in-place updates**:
-- Container image changes
-- Resource requests/limits changes
-- Certain environment variable changes
+**支持原地更新**：
+- 容器镜像变更
+- 资源 requests/limits 变更
+- 部分环境变量变更
 
-**Not supported for in-place**:
-- Pod spec changes (volumes, ports, etc.)
-- New containers added
-- Requires pod recreation
+**不支持原地更新**：
+- Pod spec 变更（卷、端口等）
+- 新增容器
+- 需要 Pod 重建
 
-## Configuration Parameters
+## 配置参数
 
-| Parameter | Description | Default |
+| 参数 | 说明 | 默认值 |
 |-----------|-------------|---------|
-| `maxUnavailable` | Maximum pods unavailable during update | 1 |
-| `maxSurge` | Maximum extra pods during update | 0 |
-| `partition` | Update pods with ordinal >= partition only | 0 |
+| `maxUnavailable` | 更新期间最多不可用 Pod 数 | 1 |
+| `maxSurge` | 更新期间最多额外 Pod 数 | 0 |
+| `partition` | 仅更新序号 >= partition 的 Pod | 0 |
 
 ### maxUnavailable
 
-Can be absolute number or percentage:
+可以是绝对数量或百分比：
 
 ```yaml
 rollingUpdate:
-  maxUnavailable: 2        # Absolute number
-  # or
-  maxUnavailable: "10%"    # Percentage of replicas
+  maxUnavailable: 2        # 绝对数量
+  # 或
+  maxUnavailable: "10%"    # 副本数百分比
 ```
 
 ### maxSurge
 
-Extra pods created during update for faster rollout:
+更新期间创建的额外 Pod，用于加快发布：
 
 ```yaml
 rollingUpdate:
-  maxSurge: 2              # Absolute number
-  # or
-  maxSurge: "20%"          # Percentage of replicas
+  maxSurge: 2              # 绝对数量
+  # 或
+  maxSurge: "20%"          # 副本数百分比
 ```
 
-For stateful RoleInstanceSets, an early rollback (A → B → A before B has
-finished rolling out) retains existing surge while base instances are being
-replaced. The controller records the replacement scope in
-`status.rolloutReplacementState` before replacing an instance when `maxSurge`
-is greater than zero. This protects the surge across controller restarts.
+对于有状态 RoleInstanceSet，早期回滚（B 尚未发布完成时 A → B → A）会在基础实例被替换期间保留已有 surge。当 `maxSurge` 大于零时，控制器会在替换实例前把替换范围记录到 `status.rolloutReplacementState`。这在控制器重启后仍能保护 surge。
 
-Surge is released once every base instance in the current update range is
-Ready at the rollback revision, is not terminating, and has observed its current
-generation. A missing member also keeps protection active.
+当当前更新范围内每个基础实例在回滚 revision 上 Ready、不在终止中、且已观测到当前 generation 时，surge 被释放。缺失的成员也会保持保护状态。
 
-The saved positional bounds cannot identify the original members after sparse
-membership changes. For example, filling a gap changes position 2 from member 4
-in `[0,2,4]` to member 2 in `[0,1,2,4]`. The controller therefore checks the
-whole current update range rather than reinterpreting the saved bounds against
-the new layout. This uses the existing status fields and also applies after all
-gaps have been filled.
+保存的位置边界无法在稀疏成员关系变化后识别原成员。例如填补间隔会让位置 2 从 `[0,2,4]` 中的成员 4 变成 `[0,1,2,4]` 中的成员 2。因此控制器检查整个当前更新范围，而不是按新布局重新解释保存的边界。这使用现有状态字段，在所有间隔被填补后同样适用。
 
-Changing `partition` or `replicas` can consequently retain surge while newly
-eligible or unrelated members are missing or unhealthy, even after the original
-replacement recovers. Members outside the current update range do not delay
-completion. During scale-down, a healthy former base instance can serve as the
-remaining surge. Pausing retains unfinished protection; an empty current update
-range or a different target revision ends it.
+因此修改 `partition` 或 `replicas` 可能在新符合条件的成员缺失或不健康时保留 surge，即使原替换已恢复。当前更新范围之外的成员不会推迟完成。缩容期间，健康的前基础实例可以作为剩余 surge。暂停会保留未完成的保护；当前更新范围为空或目标 revision 变化则结束保护。
 
 ### partition
 
-Control which pods get updated (StatefulSet-style):
+控制哪些 Pod 被更新（StatefulSet 风格）：
 
 ```yaml
 rollingUpdate:
-  partition: 2  # Pods with ordinal >= 2 get updated
+  partition: 2  # 序号 >= 2 的 Pod 被更新
 ```
 
-Useful for:
-- Canary updates
-- Gradual rollouts
-- Testing on specific instances
+适用于：
+- 金丝雀更新
+- 渐进式发布
+- 在特定实例上测试
 
-## Example: Rolling Update with InPlaceIfPossible
+## 示例：InPlaceIfPossible 滚动更新
 
 ```yaml
 apiVersion: workloads.x-k8s.io/v1alpha2
@@ -169,7 +149,7 @@ spec:
                     nvidia.com/gpu: "1"
 ```
 
-### Updating the Image
+### 更新镜像
 
 ```bash
 kubectl patch rolebasedgroup inference-cluster --type='json' -p='[
@@ -181,9 +161,9 @@ kubectl patch rolebasedgroup inference-cluster --type='json' -p='[
 ]'
 ```
 
-With `InPlaceIfPossible`, pods will be updated in-place (container restart) rather than full pod recreation.
+使用 `InPlaceIfPossible` 时，Pod 会被原地更新（容器重启），而不是整 Pod 重建。
 
-## Example: Partition Configuration
+## 示例：partition 配置
 
 ```yaml
 apiVersion: workloads.x-k8s.io/v1alpha2
@@ -199,7 +179,7 @@ spec:
         rollingUpdate:
           type: RecreatePod
           maxUnavailable: 1
-          partition: 2  # Only update pods 2, 3
+          partition: 2  # 仅更新 Pod 2、3
       standalonePattern:
         template:
           spec:
@@ -208,15 +188,15 @@ spec:
                 image: inference:v1
 ```
 
-With partition=2:
-- Pods with ordinal < 2 (0, 1) stay on old version
-- Pods with ordinal >= 2 (2, 3) get updated to new version
+partition=2 时：
+- 序号 < 2 的 Pod（0、1）保持旧版本
+- 序号 >= 2 的 Pod（2、3）更新到新版本
 
-Useful for testing new version on subset of pods before full rollout.
+适用于在全量发布前先在一部分 Pod 上验证新版本。
 
-## Coordinated Rolling Update
+## 协同滚动更新
 
-For multi-role updates, use CoordinatedPolicy to keep roles synchronized:
+多角色更新时，使用 CoordinatedPolicy 保持角色同步：
 
 ```yaml
 apiVersion: workloads.x-k8s.io/v1alpha2
@@ -235,19 +215,19 @@ spec:
           maxUnavailable: "10%"
 ```
 
-See [Coordinated Policy](/docs/features/coordinated-policy) for details.
+详见[协同策略](/docs/features/coordinated-policy)。
 
-## Examples: Rolling Update Operations
+## 示例：滚动更新操作
 
-### Rolling Update Example
+### 滚动更新示例
 
-1. Create a RoleBasedGroup with multiple roles:
+1. 创建一个多角色 RoleBasedGroup：
 
    ```bash
    kubectl apply -f examples/basic/rbg/update-strategy/rolling-update.yaml
    ```
 
-1. Update a role and observe the rollout:
+1. 更新角色并观察发布：
 
    ```bash
    kubectl patch rolebasedgroup rolling-update-demo --type='json' -p='[
@@ -259,21 +239,21 @@ See [Coordinated Policy](/docs/features/coordinated-policy) for details.
    ]'
    ```
 
-1. Check the rollout status:
+1. 查看发布状态：
 
    ```bash
    kubectl get rolebasedgroup rolling-update-demo -ojsonpath='{.status}'
    ```
 
-### Partition Update Example
+### partition 更新示例
 
-1. Create a RoleBasedGroup with partition:
+1. 创建带 partition 的 RoleBasedGroup：
 
    ```bash
    kubectl apply -f examples/basic/rbg/update-strategy/rolling-update-with-partition.yaml
    ```
 
-1. Update and verify partition behavior:
+1. 更新并验证 partition 行为：
 
    ```bash
    kubectl patch rolebasedgroup rolling-update-with-partition --type='json' -p='[
@@ -285,24 +265,24 @@ See [Coordinated Policy](/docs/features/coordinated-policy) for details.
    ]'
    ```
 
-1. Check that only pods >= partition are updated:
+1. 确认只有序号 >= partition 的 Pod 被更新：
 
    ```bash
    kubectl get pods -l rbg.workloads.x-k8s.io/group-name=rolling-update-with-partition
    ```
 
-## Supported Patterns
+## 支持的形态
 
-| Pattern | maxUnavailable | maxSurge | partition | InPlaceIfPossible |
+| 形态 | maxUnavailable | maxSurge | partition | InPlaceIfPossible |
 |---|---|---|---|---|
 | `standalonePattern` | ✓ | ✓ | ✓ | ✓ |
 | `leaderWorkerPattern` | ✓ | ✓ | ✓ | ✓ |
 | `customComponentsPattern` | ✓ | ✓ | ✓ | ✓ |
 
-`partition` applies to the RoleInstance ordinal owned by the pattern. It does not require LeaderWorkerSet.
+`partition` 作用于形态拥有的 RoleInstance 序号，不要求 LeaderWorkerSet。
 
-## Examples
+## 示例
 
-- [Rolling Update](https://github.com/sgl-project/rbg/tree/main/examples/basic/rbg/update-strategy/rolling-update.yaml)
-- [Rolling Update with Partition](https://github.com/sgl-project/rbg/tree/main/examples/basic/rbg/update-strategy/rolling-update-with-partition.yaml)
-- [Coordinated Rolling Update](https://github.com/sgl-project/rbg/tree/main/examples/basic/coordinated-policy/coordinated-rolling-update.yaml)
+- [滚动更新](https://github.com/sgl-project/rbg/tree/main/examples/basic/rbg/update-strategy/rolling-update.yaml)
+- [带 partition 的滚动更新](https://github.com/sgl-project/rbg/tree/main/examples/basic/rbg/update-strategy/rolling-update-with-partition.yaml)
+- [协同滚动更新](https://github.com/sgl-project/rbg/tree/main/examples/basic/coordinated-policy/coordinated-rolling-update.yaml)

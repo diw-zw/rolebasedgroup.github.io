@@ -1,11 +1,11 @@
 ---
 id: sglang-single
-title: SGLang Aggregated Single Node
+title: SGLang 聚合单节点
 ---
 
-# SGLang aggregated single-node deployment
+# SGLang 聚合单节点部署
 
-Use a `standalonePattern` role when one SGLang engine fits on one Kubernetes node.
+当一个 SGLang 引擎可以放入单个 Kubernetes 节点时，使用 `standalonePattern` 角色。
 
 ```yaml
 apiVersion: workloads.x-k8s.io/v1alpha2
@@ -39,6 +39,6 @@ spec:
                     nvidia.com/gpu: "1"
 ```
 
-The controller creates a `RoleInstanceSet` for the role and one `RoleInstance` per replica.
+控制器会为该角色创建一个 `RoleInstanceSet`，并为每个副本创建一个 `RoleInstance`。
 
-Complete example: [`agg-standalone.yaml`](https://github.com/sgl-project/rbg/blob/main/examples/inference/agg-standalone.yaml)
+完整示例：[`agg-standalone.yaml`](https://github.com/sgl-project/rbg/blob/main/examples/inference/agg-standalone.yaml)

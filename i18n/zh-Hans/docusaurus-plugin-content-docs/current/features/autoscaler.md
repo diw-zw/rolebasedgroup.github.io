@@ -1,17 +1,17 @@
 ---
 id: autoscaler
-title: Autoscaler
+title: 自动伸缩
 ---
 
-RoleBasedGroup provides a `scalingAdapter` that integrates with HPA, KEDA, or KPA to dynamically adjust the number of replicas for individual roles.
+RoleBasedGroup 提供 `scalingAdapter`，可与 HPA、KEDA 或 KPA 集成，动态调整单个角色的副本数量。
 
-The RoleBasedGroupScalingAdapter (RBGSA) exposes `status.readyReplicas` mirrored from the parent RoleBasedGroup's `status.roleStatuses[].readyReplicas`, allowing HPA to read readiness directly without cross-resource lookup.
+RoleBasedGroupScalingAdapter（RBGSA）会镜像父 RoleBasedGroup 的 `status.roleStatuses[].readyReplicas` 并暴露为 `status.readyReplicas`，HPA 无需跨资源查询即可直接读取就绪状态。
 
 ![autoscaler](https://raw.githubusercontent.com/sgl-project/rbg/main/doc/img/autoscaler.jpg)
 
-## Overview
+## 概述
 
-In v1alpha2, each role can enable `scalingAdapter` to allow external autoscaling:
+v1alpha2 中，每个角色都可以启用 `scalingAdapter` 以允许外部弹性伸缩：
 
 ```yaml
 roles:
@@ -31,10 +31,10 @@ roles:
                   memory: "8Gi"
 ```
 
-When `scalingAdapter.enable` is set to `true`:
-- A RoleBasedGroupScalingAdapter CR is automatically created by the controller
-- The adapter's lifecycle is bound to the RoleBasedGroup
-- HPA can target the adapter's scale subresource
+当 `scalingAdapter.enable` 为 `true` 时：
+- 控制器自动创建 RoleBasedGroupScalingAdapter CR
+- 适配器生命周期与 RoleBasedGroup 绑定
+- HPA 可以将适配器的 scale 子资源作为目标
 
 ## RoleBasedGroupScalingAdapter CRD
 
@@ -46,25 +46,25 @@ metadata:
   namespace: default
 spec:
   scaleTargetRef:
-    name: inference-cluster  # RoleBasedGroup name
-    role: prefill             # Role name to scale
+    name: inference-cluster  # RoleBasedGroup 名称
+    role: prefill             # 要伸缩的角色名
 status:
   readyReplicas: 2
   replicas: 2
 ```
 
-### Key Fields
+### 关键字段
 
-| Field | Description |
+| 字段 | 说明 |
 |-------|-------------|
-| `scaleTargetRef.name` | Name of the RoleBasedGroup |
-| `scaleTargetRef.role` | Name of the role to scale |
-| `status.readyReplicas` | Mirrored from RBG role status |
-| `status.replicas` | Current desired replicas |
+| `scaleTargetRef.name` | RoleBasedGroup 名称 |
+| `scaleTargetRef.role` | 要伸缩的角色名 |
+| `status.readyReplicas` | 镜像自 RBG 角色状态 |
+| `status.replicas` | 当前期望副本数 |
 
-## HPA Integration
+## HPA 集成
 
-### Step 1: Enable scalingAdapter on the Role
+### 第 1 步：在角色上启用 scalingAdapter
 
 ```yaml
 apiVersion: workloads.x-k8s.io/v1alpha2
@@ -108,9 +108,9 @@ spec:
                     memory: "4Gi"
 ```
 
-### Step 2: Create HPA targeting the scaling adapter
+### 第 2 步：创建以伸缩适配器为目标的 HPA
 
-**Note**: When `scalingAdapter.enable` is true, the controller automatically creates the RoleBasedGroupScalingAdapter. You only need to create the HPA.
+**注意**：当 `scalingAdapter.enable` 为 true 时，控制器会自动创建 RoleBasedGroupScalingAdapter，你只需创建 HPA。
 
 ```yaml
 apiVersion: autoscaling/v2
@@ -121,7 +121,7 @@ spec:
   scaleTargetRef:
     apiVersion: workloads.x-k8s.io/v1alpha2
     kind: RoleBasedGroupScalingAdapter
-    name: inference-cluster-prefill  # Auto-generated name: <rbg-name>-<role-name>
+    name: inference-cluster-prefill  # 自动生成名称：<rbg-name>-<role-name>
   minReplicas: 1
   maxReplicas: 10
   metrics:
@@ -133,15 +133,15 @@ spec:
           averageUtilization: 80
 ```
 
-### Scaling Adapter Naming Convention
+### 伸缩适配器命名规则
 
-The auto-created scaling adapter follows this naming pattern:
+自动创建的伸缩适配器遵循以下命名模式：
 - `<rbg-name>-<role-name>`
-- Example: `inference-cluster-prefill` for role "prefill" in RBG "inference-cluster"
+- 示例：RBG "inference-cluster" 中角色 "prefill" 的适配器为 `inference-cluster-prefill`
 
-## Custom Metrics
+## 自定义指标
 
-HPA can use custom metrics from Prometheus:
+HPA 可以使用来自 Prometheus 的自定义指标：
 
 ```yaml
 apiVersion: autoscaling/v2
@@ -165,12 +165,12 @@ spec:
           averageValue: "100"
 ```
 
-## Multiple Roles Scaling
+## 多角色伸缩
 
-For PD-disaggregated inference, you can scale both prefill and decode independently:
+PD 分离推理中，prefill 和 decode 可以独立伸缩：
 
 ```yaml
-# HPA for prefill
+# prefill 的 HPA
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:
@@ -190,7 +190,7 @@ spec:
           averageUtilization: 70
 
 ---
-# HPA for decode
+# decode 的 HPA
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:
@@ -210,9 +210,9 @@ spec:
           averageUtilization: 80
 ```
 
-## Coordinated Scaling
+## 协同伸缩
 
-For roles that need to scale together (like prefill/decode), use CoordinatedPolicy:
+对于需要一起伸缩的角色（如 prefill/decode），使用 CoordinatedPolicy：
 
 ```yaml
 apiVersion: workloads.x-k8s.io/v1alpha2
@@ -231,24 +231,24 @@ spec:
           progression: OrderScheduled
 ```
 
-See [Coordinated Policy](/docs/features/coordinated-policy) for details.
+详见[协同策略](/docs/features/coordinated-policy)。
 
-## scalingAdapter Configuration Options
+## scalingAdapter 配置项
 
 ```yaml
 scalingAdapter:
-  enable: true          # Enable autoscaling for this role
-  labels:               # Additional labels on the scaling adapter (optional)
+  enable: true          # 为该角色启用自动伸缩
+  labels:               # 伸缩适配器上的额外标签（可选）
     custom-label: value
 ```
 
-The controller adds these labels automatically:
-- `rbg.workloads.x-k8s.io/group-name`: RoleBasedGroup name
-- `rbg.workloads.x-k8s.io/role-name`: Role name
+控制器会自动添加以下标签：
+- `rbg.workloads.x-k8s.io/group-name`：RoleBasedGroup 名称
+- `rbg.workloads.x-k8s.io/role-name`：角色名称
 
-## KEDA Integration
+## KEDA 集成
 
-KEDA can scale based on external metrics (queue length, etc.):
+KEDA 可以基于外部指标（队列长度等）伸缩：
 
 ```yaml
 apiVersion: keda.sh/v1alpha1
@@ -270,7 +270,7 @@ spec:
         threshold: "100"
 ```
 
-## Examples
+## 示例
 
-- [Scaling Adapter with HPA](https://github.com/sgl-project/rbg/tree/main/examples/basic/rbg/scaling/scaling-adapter-with-hpa.yaml)
-- [Coordinated Scaling](https://github.com/sgl-project/rbg/tree/main/examples/basic/coordinated-policy/coordinated-scaling.yaml)
+- [带 HPA 的伸缩适配器](https://github.com/sgl-project/rbg/tree/main/examples/basic/rbg/scaling/scaling-adapter-with-hpa.yaml)
+- [协同伸缩](https://github.com/sgl-project/rbg/tree/main/examples/basic/coordinated-policy/coordinated-scaling.yaml)

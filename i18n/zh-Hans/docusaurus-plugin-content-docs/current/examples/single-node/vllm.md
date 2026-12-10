@@ -1,11 +1,11 @@
 ---
 id: vllm-single
-title: vLLM Aggregated Single Node
+title: vLLM 聚合单节点
 ---
 
-# vLLM aggregated single-node deployment
+# vLLM 聚合单节点部署
 
-vLLM uses the same v1alpha2 `standalonePattern` as other engines.
+vLLM 与其他引擎一样，使用 v1alpha2 的 `standalonePattern`。
 
 ```yaml
 apiVersion: workloads.x-k8s.io/v1alpha2
@@ -33,4 +33,4 @@ spec:
                     nvidia.com/gpu: "1"
 ```
 
-See [`ecosystem-integration`](/docs/features/ecosystem-integration) for the vLLM integration details.
+vLLM 集成细节请参阅 [`ecosystem-integration`](/docs/features/ecosystem-integration)。

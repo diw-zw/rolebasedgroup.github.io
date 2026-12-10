@@ -1,99 +1,73 @@
 ---
 id: exclusive-topology
-title: Exclusive Topology
+title: 独占拓扑
 ---
 
-Exclusive topology lets a RoleBasedGroup or RoleBasedGroupSet constrain participating Pods to a topology domain, such as a node, rack, or zone. This is useful for distributed applications that require low-latency communication between roles or need to ensure data locality.
+独占拓扑（Exclusive Topology）让 RoleBasedGroup 或 RoleBasedGroupSet 将参与运行的 Pod 限制在某个拓扑域内，例如节点、机架或可用区。这对角色之间需要低延迟通信，或需要保证数据局部性的分布式应用非常有用。
 
-## How It Works
+## 工作原理
 
-The controller uses the Pod label `rbg.workloads.x-k8s.io/group-uid` to identify a group. For roles
-with exclusive topology enabled, it adds required Pod affinity for the same group and required Pod
-anti-affinity for other groups with that label. In the same namespace, this prevents another
-RoleBasedGroup from sharing the topology domain, even if that group does not enable exclusive topology.
-Plan for one eligible topology domain per concurrent exclusive group, in addition to domains
-already occupied by other groups in the namespace. An ordinary group that schedules first can
-leave an exclusive group Pending if it occupies the last eligible domain.
+控制器使用 Pod 标签 `rbg.workloads.x-k8s.io/group-uid` 识别一个组。对于启用了独占拓扑的角色，控制器会为同组 Pod 添加 required Pod affinity，并为带该标签的其他组添加 required Pod anti-affinity。在同一命名空间内，即使另一个 RoleBasedGroup 未启用独占拓扑，也无法共享该拓扑域。因此除了命名空间内已被其他组占用的域之外，还需要为每个并发运行的独占组规划一个可用拓扑域。一个先调度的普通组如果占用了最后一个可用域，可能导致独占组处于 Pending 状态。
 
-The rules do not exclude Pods without `group-uid` or Pods in other namespaces. They apply when Pods
-are scheduled and do not evict already running Pods if conditions later change. A topology domain can
-be a node, zone, or other domain defined by a node label; some clusters restrict required Pod
-anti-affinity to `kubernetes.io/hostname`.
+这些规则不会排除没有 `group-uid` 的 Pod 或其他命名空间中的 Pod。它们只在 Pod 调度时生效，后续条件变化时不会驱逐已运行的 Pod。拓扑域可以是节点、可用区，或由节点标签定义的其他域；部分集群将 required Pod anti-affinity 限制为 `kubernetes.io/hostname`。
 
-## Annotation
+## 注解
 
-To enable exclusive topology, add the following annotation to your RoleBasedGroup:
+启用独占拓扑，需在 RoleBasedGroup 上添加以下注解：
 
 ```yaml
 rbg.workloads.x-k8s.io/group-exclusive-topology: "<topology-key>"
 ```
 
-Common topology keys include:
+常用拓扑键包括：
 
-- `kubernetes.io/hostname` - Schedule all pods on the same node
-- `topology.kubernetes.io/zone` - Schedule all pods in the same zone
-- `topology.kubernetes.io/region` - Schedule all pods in the same region
+- `kubernetes.io/hostname` - 将所有 Pod 调度到同一节点
+- `topology.kubernetes.io/zone` - 将所有 Pod 调度到同一可用区
+- `topology.kubernetes.io/region` - 将所有 Pod 调度到同一地域
 
-## Disable Exclusive Topology for Specific Role
+## 对特定角色禁用独占拓扑
 
-To skip exclusive-topology affinity injection for a specific role, add this annotation to the role's template:
+如需为某个角色跳过独占拓扑亲和性注入，可在该角色的模板上添加以下注解：
 
 ```yaml
 rbg.workloads.x-k8s.io/role-disable-exclusive: "true"
 ```
 
-That role keeps its group label, so its Pods can still be affinity targets for enabled roles in the
-same group. If same-group Pods already occupy multiple topology domains, enabled roles may follow
-any of those domains.
+该角色仍保留其组标签，因此它的 Pod 仍可作为同组中启用独占拓扑角色的亲和性目标。如果同组 Pod 已经占据多个拓扑域，启用独占拓扑的角色可以跟随其中任意一个域。
 
-## Example: RoleBasedGroup with Exclusive Topology
+## 示例：带独占拓扑的 RoleBasedGroup
 
-The [rbg-with-exclusive-topology example](https://github.com/sgl-project/rbg/tree/main/examples/basic/rbg/scheduling/exclusive-topology.yaml) demonstrates how to use exclusive topology with a RoleBasedGroup, ensuring all roles are scheduled on the same node.
+[rbg-with-exclusive-topology 示例](https://github.com/sgl-project/rbg/tree/main/examples/basic/rbg/scheduling/exclusive-topology.yaml)演示了如何在 RoleBasedGroup 中使用独占拓扑，确保所有角色调度到同一节点。
 
-In this example, all pods (leader, worker, etc.) will be scheduled on the same node due to the `kubernetes.io/hostname` topology key.
+在该示例中，由于使用了 `kubernetes.io/hostname` 拓扑键，所有 Pod（leader、worker 等）都会调度到同一节点。
 
-## Example: RoleBasedGroupSet with Exclusive Topology
+## 示例：带独占拓扑的 RoleBasedGroupSet
 
-RoleBasedGroupSet extends the exclusive topology feature to multiple groups, where each group is scheduled exclusively on a topology domain. See example [rbgs-exclusive-topology.yaml](https://github.com/sgl-project/rbg/tree/main/examples/basic/rbgs/rbgs-exclusive-topology.yaml).
+RoleBasedGroupSet 将独占拓扑能力扩展到多个组，每个组独占一个拓扑域。示例见 [rbgs-exclusive-topology.yaml](https://github.com/sgl-project/rbg/tree/main/examples/basic/rbgs/rbgs-exclusive-topology.yaml)。
 
-In this example:
+在该示例中：
 
-- 3 RoleBasedGroups will be created (as specified by `replicas: 3`)
-- Each RoleBasedGroup will have its pods scheduled on a separate node
-- All pods within each individual RoleBasedGroup will be co-located on the same node
+- 会创建 3 个 RoleBasedGroup（由 `replicas: 3` 指定）
+- 每个 RoleBasedGroup 的 Pod 调度到各自独立的节点
+- 每个 RoleBasedGroup 内部的所有 Pod 共置在同一节点
 
-## Existing workloads
+## 存量工作负载
 
-Enabling or changing exclusive topology on a running RBG changes its Pod templates and may replace
-Pods. The controller upgrade replaces the generated `group-unique-hash` affinity selector with
-`group-uid` on already-configured RoleInstanceSet, Deployment, StatefulSet, and LeaderWorkerSet
-workloads. This may replace their Pods, including running Pods whose templates carry the old
-label as a workaround. The upgrade activates the namespace-scoped mutual exclusion for newly
-scheduled Pods, including Pods of groups without the annotation.
+在运行中的 RBG 上启用或修改独占拓扑会改变其 Pod 模板，并可能替换 Pod。控制器升级时，会把已配置的 RoleInstanceSet、Deployment、StatefulSet 和 LeaderWorkerSet 工作负载中生成的 `group-unique-hash` 亲和性选择器替换为 `group-uid`。这可能替换它们的 Pod，包括作为临时方案而带旧标签模板的运行中 Pod。升级后，对新调度的 Pod（包括未加注解的组的 Pod）启用命名空间范围内的互斥。
 
-Before upgrading, verify that replacement Pods can satisfy both the same-group affinity and the
-cross-group anti-affinity for the configured topology key. A group using the `group-unique-hash`
-workaround may already share its domain with another RBG in the same namespace. After the upgrade,
-the other RBG's Pods can prevent a replacement Pod from scheduling in that domain. If no eligible
-domain satisfies both rules, the replacement stays Pending and a single-replica role can become
-unavailable. A free domain elsewhere may still be unusable while same-group Pods remain in the
-shared domain, because the required affinity follows those Pods.
+升级前，请确认替换 Pod 能同时满足配置拓扑键下的同组亲和性与跨组反亲和性。使用 `group-unique-hash` 临时方案的组，可能已经与同命名空间中的另一个 RBG 共享了拓扑域。升级后，另一个 RBG 的 Pod 可能会阻止替换 Pod 调度到该域。如果没有满足两条规则的可用域，替换 Pod 会一直处于 Pending，单副本角色可能因此不可用。即使别处有空闲域，只要同组 Pod 仍留在共享域中，该域也可能不可用，因为 required affinity 会跟随这些 Pod。
 
-Existing workload selectors are preserved. If an existing selector pins a conflicting `group-uid`,
-reconciliation for that role stops before applying the workload and the controller reports the
-conflict in a `FailedReconcileWorkload` Warning event on the RoleBasedGroup. Disable exclusive
-topology for the affected role to resume reconciliation with that selector. When both required Pod
-affinity and anti-affinity already use the topology key, the controller uses those rules as written.
+存量工作负载的选择器会被保留。如果某个已有选择器固定了冲突的 `group-uid`，该角色的调和会在应用工作负载前停止，控制器会在 RoleBasedGroup 上以 `FailedReconcileWorkload` Warning 事件报告冲突。为受影响的角色禁用独占拓扑，即可用该选择器恢复调和。当 required Pod affinity 与 anti-affinity 已都使用该拓扑键时，控制器会按原样使用这些规则。
 
-## Use Cases
+## 使用场景
 
-1. **Disaggregated Inference**: Deploy Prefill and Decode on the same node to reduce inter-PD communication overhead
-2. **High-Performance Computing**: Place related computational tasks on the same physical hardware
-3. **Multi-GPU Workloads**: Ensure tensor parallel pods are on the same node for fast interconnect
+1. **分离式推理**：将 Prefill 与 Decode 部署在同一节点，降低 PD 间通信开销
+2. **高性能计算**：将相关计算任务放在同一物理硬件上
+3. **多 GPU 工作负载**：确保张量并行 Pod 位于同一节点以获得高速互联
 
-## Benefits
+## 收益
 
-- **Reduced Network Latency**: Co-located pods can communicate with minimal network overhead
-- **Improved Performance**: Related workloads benefit from data locality
-- **Resource Efficiency**: Better utilization of node resources by grouping related workloads
-- **Simplified Management**: Logical grouping of distributed applications
+- **降低网络延迟**：共置的 Pod 通信网络开销最小
+- **提升性能**：相关工作负载受益于数据局部性
+- **资源效率**：通过将相关工作负载分组，更好地利用节点资源
+- **简化管理**：对分布式应用进行逻辑分组
