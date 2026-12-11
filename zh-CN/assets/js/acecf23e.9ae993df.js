@@ -1,0 +1,1 @@
+"use strict";(self.webpackChunkrbg_website=self.webpackChunkrbg_website||[]).push([[7393],{1838:e=>{e.exports=JSON.parse('{"blogBasePath":"/zh-CN/blog","blogTitle":"Blog","authorsListPath":"/zh-CN/blog/authors"}')}}]);

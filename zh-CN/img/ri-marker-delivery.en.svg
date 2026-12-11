@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 512" role="img" aria-labelledby="title desc">
+  <title id="title">signalLabel notification and completion confirmation paths</title>
+  <desc id="desc">The RI Controller writes signalLabels to RI labels. RBG synchronizes them to Pod labels and exposes them to the Patio Executor through a read-only Downward API file. The Executor matches signalLabels and invokes Callbacks. After a Callback returns successfully, the Executor clears the matching signalLabel on the RI through the API, and the RI Controller observes the change. Callbacks do not touch signalLabels, and Patio does not write the notification file.</desc>
+  <defs>
+    <style>
+      text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; }
+      .name { fill: #17233d; font-size: 19px; font-weight: 650; text-anchor: middle; }
+      .detail { fill: #596981; font-size: 15px; text-anchor: middle; }
+      .edge-label { fill: #4f46c9; font-size: 14px; text-anchor: middle; }
+      .success-label { fill: #136c60; font-size: 14px; text-anchor: middle; }
+      .node { fill: #fff; stroke: #ccd6e6; stroke-width: 1.5; }
+      .notify { fill: none; stroke: #5b55cf; stroke-width: 2; stroke-linejoin: round; marker-end: url(#notify-arrow); }
+      .ack { fill: none; stroke: #168171; stroke-width: 2; stroke-dasharray: 7 5; stroke-linejoin: round; marker-end: url(#ack-arrow); }
+    </style>
+    <marker id="notify-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#5b55cf"/></marker>
+    <marker id="ack-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#168171"/></marker>
+  </defs>
+  <rect width="1120" height="512" rx="20" fill="#f8fafc"/>
+
+  <rect x="28" y="28" width="184" height="132" rx="14" fill="#eeefff" stroke="#d4d7f7"/>
+  <text class="name" x="120" y="65">RI labels</text>
+  <text class="detail" x="120" y="100">Store operation signals</text>
+  <text class="detail" x="120" y="128">signalLabel</text>
+
+  <path class="notify" d="M216 96 H250"/>
+  <text class="edge-label" x="234" y="80">Sync</text>
+  <rect class="node" x="256" y="28" width="184" height="132" rx="14"/>
+  <text class="name" x="348" y="65">Pod labels</text>
+  <text class="detail" x="348" y="100">Receive signalLabel</text>
+  <text class="detail" x="348" y="128">additions and removals</text>
+
+  <path class="notify" d="M444 96 H478"/>
+  <text class="edge-label" x="462" y="80">Provide</text>
+  <rect class="node" x="484" y="28" width="200" height="132" rx="14"/>
+  <text class="name" x="584" y="65">Downward API</text>
+  <text class="detail" x="584" y="100">Read-only file</text>
+  <text class="detail" x="584" y="128">From Pod labels</text>
+
+  <path class="notify" d="M688 96 H722"/>
+  <text class="edge-label" x="706" y="80">Read</text>
+  <rect x="728" y="28" width="172" height="132" rx="14" fill="#eaf8f4" stroke="#bfe2d8"/>
+  <text class="name" x="814" y="65">Patio Executor</text>
+  <text class="detail" x="814" y="100">Match signalLabel</text>
+  <text class="detail" x="814" y="128">Schedule Callback</text>
+
+  <path class="notify" d="M904 96 H938"/>
+  <text class="edge-label" x="922" y="80">Invoke</text>
+  <rect class="node" x="944" y="28" width="148" height="132" rx="14"/>
+  <text class="name" x="1018" y="65">Callback</text>
+  <text class="detail" x="1018" y="100">Run external action</text>
+  <text class="detail" x="1018" y="128">No label access</text>
+
+  <path class="ack" d="M1018 164 V218 H814 V164"/>
+  <text class="success-label" x="916" y="205">Successful return</text>
+  <path class="ack" d="M724 132 H710 V280 H234 V132 H216"/>
+  <rect x="298" y="260" width="354" height="40" rx="20" fill="#eaf8f4"/>
+  <text x="475" y="286" text-anchor="middle" fill="#136c60" font-size="16" font-weight="650">Executor clears RI signalLabels through the API</text>
+
+  <path class="notify" d="M68 336 V164"/>
+  <text class="edge-label" x="46" y="256">Write</text>
+  <path class="ack" d="M172 164 V336"/>
+  <text class="success-label" x="194" y="256">Observe</text>
+  <rect x="28" y="340" width="184" height="136" rx="14" fill="#eeefff" stroke="#d4d7f7"/>
+  <text class="name" x="120" y="375">RI Controller</text>
+  <text class="detail" x="120" y="407">Write signalLabels</text>
+  <text class="detail" x="120" y="434">Observe label changes</text>
+  <text class="detail" x="120" y="461">Process Pods by lifecycle</text>
+
+  <rect class="node" x="292" y="340" width="800" height="136" rx="14"/>
+  <path class="notify" d="M316 370 H354"/>
+  <text x="366" y="375" fill="#4f46c9" font-size="15">Notify and invoke</text>
+  <path class="ack" d="M594 370 H632"/>
+  <text x="644" y="375" fill="#136c60" font-size="15">Success and completion confirmation</text>
+  <text x="316" y="416" fill="#596981" font-size="16">The Downward API file is read-only; Patio reads operation signals from it.</text>
+  <text x="316" y="448" fill="#596981" font-size="16">After completion, the Executor changes RI signalLabels, never the notification file.</text>
+</svg>

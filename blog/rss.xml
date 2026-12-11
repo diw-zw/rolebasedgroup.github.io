@@ -1,0 +1,456 @@
+<?xml version="1.0" encoding="utf-8"?><?xml-stylesheet type="text/xsl" href="rss.xsl"?>
+<rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+    <channel>
+        <title>RBG Blog</title>
+        <link>https://rolebasedgroup.github.io/blog</link>
+        <description>RBG Blog</description>
+        <lastBuildDate>Fri, 04 Dec 2026 00:00:00 GMT</lastBuildDate>
+        <docs>https://validator.w3.org/feed/docs/rss2.html</docs>
+        <generator>https://github.com/jpmonette/feed</generator>
+        <language>en</language>
+        <item>
+            <title><![CDATA[RBG v0.9.0 release: service-group rolling updates and finer-grained instance management]]></title>
+            <link>https://rolebasedgroup.github.io/blog/2026/12/04/v0.9.0</link>
+            <guid>https://rolebasedgroup.github.io/blog/2026/12/04/v0.9.0</guid>
+            <pubDate>Fri, 04 Dec 2026 00:00:00 GMT</pubDate>
+            <description><![CDATA[RBG v0.9.0 adds service-group rolling updates, selective instance scale-down, and finer-grained runtime injection. It also expands status diagnostics and monitoring, and fixes availability issues in upgrades, scheduling, and failure recovery.]]></description>
+            <content:encoded><![CDATA[<h2 class="anchor anchorWithStickyNavbar_LWe7" id="release-summary">Release summary<a href="https://rolebasedgroup.github.io/blog/2026/12/04/v0.9.0#release-summary" class="hash-link" aria-label="Direct link to Release summary" title="Direct link to Release summary">​</a></h2>
+<p>RBG v0.9.0 introduces service-group rolling updates, selective instance scale-down, and finer-grained runtime injection. It also adds status diagnostics and monitoring, making multi-instance inference services easier to release and operate.</p>
+<p>Upgrade note: this release rejects new uses of legacy workload types, and compatibility for existing objects is not automatic migration. v1alpha1 will stop being served in v0.10.0. Migration recreates Pods and interrupts the corresponding Role, so read the <a href="https://github.com/sgl-project/rbg/blob/v0.9.0/doc/migration-v1alpha1-to-v1alpha2.md" target="_blank" rel="noopener noreferrer">upgrade and migration guide</a> first.</p>
+<ul>
+<li><a href="https://github.com/sgl-project/rbg/releases/tag/v0.9.0" target="_blank" rel="noopener noreferrer">Release details</a></li>
+<li><a href="https://github.com/sgl-project/rbg/compare/v0.8.0...v0.9.0" target="_blank" rel="noopener noreferrer">Complete changes since the previous stable release v0.8.0</a></li>
+</ul>
+<h2 class="anchor anchorWithStickyNavbar_LWe7" id="new-features">New features<a href="https://rolebasedgroup.github.io/blog/2026/12/04/v0.9.0#new-features" class="hash-link" aria-label="Direct link to New features" title="Direct link to New features">​</a></h2>
+<h3 class="anchor anchorWithStickyNavbar_LWe7" id="service-group-rolling-updates">Service-group rolling updates<a href="https://rolebasedgroup.github.io/blog/2026/12/04/v0.9.0#service-group-rolling-updates" class="hash-link" aria-label="Direct link to Service-group rolling updates" title="Direct link to Service-group rolling updates">​</a></h3>
+<p>RoleBasedGroupSet gains optional batched updates. It can limit how many service groups are unavailable at the same time and retain selected groups for canary validation. When not enabled, the previous update behavior is unchanged.</p>
+<p>Related PRs:</p>
+<ul>
+<li><a href="https://github.com/sgl-project/rbg/pull/474" target="_blank" rel="noopener noreferrer">#474</a> — feat: support RoleBasedGroupSet rolling update</li>
+</ul>
+<p>Contributors:</p>
+<ul>
+<li><a href="https://github.com/NoobDream2568" target="_blank" rel="noopener noreferrer">@NoobDream2568</a></li>
+</ul>
+<h3 class="anchor anchorWithStickyNavbar_LWe7" id="selective-scale-down-for-stateful-instances">Selective scale-down for stateful instances<a href="https://rolebasedgroup.github.io/blog/2026/12/04/v0.9.0#selective-scale-down-for-stateful-instances" class="hash-link" aria-label="Direct link to Selective scale-down for stateful instances" title="Direct link to Selective scale-down for stateful instances">​</a></h3>
+<p>Scale-down can preferentially remove selected instances, and later scale-up can skip those ordinals while preserving the identity of the remaining instances. In this release, the capability supports roles that are not managed by a RoleBasedGroupSet and use the native stateful RoleInstanceSet.</p>
+<p>This capability remains Alpha. Before enabling it, upgrade all controller replicas. Before downgrading, restore contiguous membership. Traffic draining and data migration remain your responsibility. See the <a href="https://github.com/sgl-project/rbg/blob/v0.9.0/doc/features/selective-scale-down.md" target="_blank" rel="noopener noreferrer">usage guide</a> for details.</p>
+<p>Related PRs:</p>
+<ul>
+<li><a href="https://github.com/sgl-project/rbg/pull/538" target="_blank" rel="noopener noreferrer">#538</a> — feat: implement stateful selective scale-down</li>
+</ul>
+<p>Contributors:</p>
+<ul>
+<li><a href="https://github.com/riverzhang" target="_blank" rel="noopener noreferrer">@riverzhang</a></li>
+</ul>
+<h3 class="anchor anchorWithStickyNavbar_LWe7" id="per-role-gang-scheduling-thresholds">Per-role gang scheduling thresholds<a href="https://rolebasedgroup.github.io/blog/2026/12/04/v0.9.0#per-role-gang-scheduling-thresholds" class="hash-link" aria-label="Direct link to Per-role gang scheduling thresholds" title="Direct link to Per-role gang scheduling thresholds">​</a></h3>
+<p>Gang scheduling can set a minimum replica requirement per role. Once the threshold is met, scheduling can begin instead of waiting for every target replica. The capability supports Volcano 1.14 and newer and native RoleInstanceSet workloads.</p>
+<p>The minimum for automatic scaling must be coordinated with the scheduling threshold. Otherwise, a role change waits until the configuration becomes consistent. See the <a href="https://github.com/sgl-project/rbg/blob/v0.9.0/doc/features/gang-scheduling.md" target="_blank" rel="noopener noreferrer">gang scheduling documentation</a> for details.</p>
+<p>Related PRs:</p>
+<ul>
+<li><a href="https://github.com/sgl-project/rbg/pull/434" target="_blank" rel="noopener noreferrer">#434</a> — Implement kep-430</li>
+</ul>
+<p>Contributors:</p>
+<ul>
+<li><a href="https://github.com/diw-zw" target="_blank" rel="noopener noreferrer">@diw-zw</a></li>
+</ul>
+<h3 class="anchor anchorWithStickyNavbar_LWe7" id="finer-grained-runtime-injection">Finer-grained runtime injection<a href="https://rolebasedgroup.github.io/blog/2026/12/04/v0.9.0#finer-grained-runtime-injection" class="hash-link" aria-label="Direct link to Finer-grained runtime injection" title="Direct link to Finer-grained runtime injection">​</a></h3>
+<p>An Engine Runtime Profile can now target selected components and containers, adding commands, environment variables, or mounts as needed. This reduces duplicated maintenance of shared runtime configuration.</p>
+<p>A referenced profile can no longer be modified or deleted directly. To update it, create a new profile and switch the reference. Write new injection configuration only after the CRDs and controller are upgraded, and remove it before downgrading. See the <a href="https://github.com/sgl-project/rbg/blob/v0.9.0/doc/features/engine-runtime.md" target="_blank" rel="noopener noreferrer">upgrade and rollback documentation</a>.</p>
+<p>Related PRs:</p>
+<ul>
+<li><a href="https://github.com/sgl-project/rbg/pull/571" target="_blank" rel="noopener noreferrer">#571</a> — feat: implement KEP-531 engine runtime profile injection</li>
+<li><a href="https://github.com/sgl-project/rbg/pull/601" target="_blank" rel="noopener noreferrer">#601</a> — docs(kep-531): amend the KEP for webhook placement; add upgrade/rollback docs and examples</li>
+</ul>
+<p>Contributors:</p>
+<ul>
+<li><a href="https://github.com/vicoooo26" target="_blank" rel="noopener noreferrer">@vicoooo26</a></li>
+</ul>
+<h3 class="anchor anchorWithStickyNavbar_LWe7" id="more-compact-service-discovery-configuration">More compact service discovery configuration<a href="https://rolebasedgroup.github.io/blog/2026/12/04/v0.9.0#more-compact-service-discovery-configuration" class="hash-link" aria-label="Direct link to More compact service discovery configuration" title="Direct link to More compact service discovery configuration">​</a></h3>
+<p>The new discovery configuration format reduces the size of per-instance address enumeration, easing ConfigMap size limits for large service groups. The mounted object name is unchanged, so existing applications can migrate on their own schedule.</p>
+<p>Newly created native RoleInstanceSet services use the new format by default. Existing unmigrated objects and legacy stateful backends keep the old format. Programs that read the configuration must adapt before switching. See the <a href="https://github.com/sgl-project/rbg/blob/v0.9.0/doc/migration-v1alpha1-to-v1alpha2.md" target="_blank" rel="noopener noreferrer">version and migration documentation</a> for details.</p>
+<p>Related PRs:</p>
+<ul>
+<li><a href="https://github.com/sgl-project/rbg/pull/631" target="_blank" rel="noopener noreferrer">#631</a> — Implement compact discovery ConfigMap content (KEP-576)</li>
+</ul>
+<p>Contributors:</p>
+<ul>
+<li><a href="https://github.com/diw-zw" target="_blank" rel="noopener noreferrer">@diw-zw</a></li>
+</ul>
+<h3 class="anchor anchorWithStickyNavbar_LWe7" id="clearer-progress-and-blocking-reasons">Clearer progress and blocking reasons<a href="https://rolebasedgroup.github.io/blog/2026/12/04/v0.9.0#clearer-progress-and-blocking-reasons" class="hash-link" aria-label="Direct link to Clearer progress and blocking reasons" title="Direct link to Clearer progress and blocking reasons">​</a></h3>
+<p>New instance lifecycle and progress states distinguish creation, updates, recovery, and waiting for resources. For an RBG whose roles all use RoleInstanceSet, the controller can also aggregate blocking reasons, making it easier to determine why a service is not yet ready.</p>
+<p>The old <code>FailedScale</code> and <code>FailedUpdate</code> conditions are removed. Alerts and automation that depend on them must migrate to <code>Progressing</code> and Warning Events during the upgrade. See the upgrade notes in the PR below.</p>
+<p>Related PRs:</p>
+<ul>
+<li><a href="https://github.com/sgl-project/rbg/pull/572" target="_blank" rel="noopener noreferrer">#572</a> — feat(status): implement the KEP-502 workload status model</li>
+</ul>
+<p>Contributors:</p>
+<ul>
+<li><a href="https://github.com/diw-zw" target="_blank" rel="noopener noreferrer">@diw-zw</a></li>
+</ul>
+<h3 class="anchor anchorWithStickyNavbar_LWe7" id="limits-for-whole-group-failure-recovery">Limits for whole-group failure recovery<a href="https://rolebasedgroup.github.io/blog/2026/12/04/v0.9.0#limits-for-whole-group-failure-recovery" class="hash-link" aria-label="Direct link to Limits for whole-group failure recovery" title="Direct link to Limits for whole-group failure recovery">​</a></h3>
+<p>Multi-Pod instances backed by the native RoleInstanceSet can set a maximum number of whole-group recoveries. When the budget is exhausted, automatic recovery stops and eligible Pod objects are retained for investigation. Retained objects do not mean the containers are still running, and log retention is not guaranteed.</p>
+<p>This feature must be managed through v1alpha2, and the documented cleanup must be completed before downgrade. Users of earlier alphas should also check budget compatibility. See the <a href="https://github.com/sgl-project/rbg/blob/v0.9.0/doc/features/failure-handling.md" target="_blank" rel="noopener noreferrer">failure recovery documentation</a>.</p>
+<p>Related PRs:</p>
+<ul>
+<li><a href="https://github.com/sgl-project/rbg/pull/560" target="_blank" rel="noopener noreferrer">#560</a> — feat(roleinstance): bound group recovery with maxGroupRestarts</li>
+<li><a href="https://github.com/sgl-project/rbg/pull/637" target="_blank" rel="noopener noreferrer">#637</a> — fix(roleinstance): harden restart budget lifecycle and reduce API reads</li>
+</ul>
+<p>Contributors:</p>
+<ul>
+<li><a href="https://github.com/panxiaoquan" target="_blank" rel="noopener noreferrer">@panxiaoquan</a></li>
+</ul>
+<h3 class="anchor anchorWithStickyNavbar_LWe7" id="lower-pod-cache-memory-overhead">Lower Pod cache memory overhead<a href="https://rolebasedgroup.github.io/blog/2026/12/04/v0.9.0#lower-pod-cache-memory-overhead" class="hash-link" aria-label="Direct link to Lower Pod cache memory overhead" title="Direct link to Lower Pod cache memory overhead">​</a></h3>
+<p>Shared clusters can enable Pod cache filtering to reduce controller memory consumed by unrelated Pods. New metrics expose cache size and synchronization behavior. This capability is Alpha and disabled by default; evaluate it for your cluster before enabling.</p>
+<p>Upgrading users should first review existing Pod labels and migration requirements. See the <a href="https://github.com/sgl-project/rbg/blob/v0.9.0/deploy/helm/rbgs/README.md" target="_blank" rel="noopener noreferrer">Helm configuration documentation</a>.</p>
+<p>Related PRs:</p>
+<ul>
+<li><a href="https://github.com/sgl-project/rbg/pull/635" target="_blank" rel="noopener noreferrer">#635</a> — feat: implement KEP-284 pod cache filtering</li>
+<li><a href="https://github.com/sgl-project/rbg/pull/677" target="_blank" rel="noopener noreferrer">#677</a> — feat(podcache): add Prometheus metrics for Pod cache</li>
+</ul>
+<p>Contributors:</p>
+<ul>
+<li><a href="https://github.com/QIW9" target="_blank" rel="noopener noreferrer">@QIW9</a></li>
+</ul>
+<h3 class="anchor anchorWithStickyNavbar_LWe7" id="other-enhancements">Other enhancements<a href="https://rolebasedgroup.github.io/blog/2026/12/04/v0.9.0#other-enhancements" class="hash-link" aria-label="Direct link to Other enhancements" title="Direct link to Other enhancements">​</a></h3>
+<ul>
+<li><strong>Controller monitoring</strong>: adds a Prometheus scrape configuration and a Grafana dashboard for observing reconciliation errors, work queues, and controller resource usage.</li>
+<li><strong>Host-network port scheduling</strong>: exposes allocated host-network ports to the scheduler, reducing startup failures caused by port conflicts on the same node.</li>
+<li><strong>Warmup execution results</strong>: customized warmup actions support timeout control and node- and container-level execution results, making it easier to determine whether warmup completed and where it failed.</li>
+<li><strong>Controller maintenance protection</strong>: adds default disruption protection and node spreading to reduce the impact of node maintenance on multi-replica controllers. Reusing old Helm values requires enabling the new defaults as described in the <a href="https://github.com/sgl-project/rbg/blob/v0.9.0/deploy/helm/rbgs/README.md" target="_blank" rel="noopener noreferrer">upgrade documentation</a>.</li>
+<li><strong>Model deployment examples</strong>: adds references for GLM-5.2, Kimi-K3, and GLM-5.3 on B300. Resource and network settings still need adjustment per environment.</li>
+</ul>
+<p>Related PRs:</p>
+<ul>
+<li><a href="https://github.com/sgl-project/rbg/pull/649" target="_blank" rel="noopener noreferrer">#649</a> — feat(monitoring): add Prometheus scrape config and Grafana dashboard</li>
+<li><a href="https://github.com/sgl-project/rbg/pull/645" target="_blank" rel="noopener noreferrer">#645</a> — fix(metrics): add RBAC for secure metrics authentication</li>
+<li><a href="https://github.com/sgl-project/rbg/pull/669" target="_blank" rel="noopener noreferrer">#669</a> — fix(monitoring): follow-ups from the #649 review of the Prometheus integration</li>
+<li><a href="https://github.com/sgl-project/rbg/pull/532" target="_blank" rel="noopener noreferrer">#532</a> — feat(port-allocator): expose host-network ports to the scheduler</li>
+<li><a href="https://github.com/sgl-project/rbg/pull/488" target="_blank" rel="noopener noreferrer">#488</a> — feat: enhance CustomizedAction execution reporting</li>
+<li><a href="https://github.com/sgl-project/rbg/pull/589" target="_blank" rel="noopener noreferrer">#589</a> — feat(deploy): add a PDB and node spreading for the controller manager</li>
+<li><a href="https://github.com/sgl-project/rbg/pull/681" target="_blank" rel="noopener noreferrer">#681</a> — examples: add GLM-5.2 and Kimi-K3 inference deployments</li>
+<li><a href="https://github.com/sgl-project/rbg/pull/682" target="_blank" rel="noopener noreferrer">#682</a> — examples: add GLM-5.3 PD disaggregated deployment on B300 (prefill PP4xTP2)</li>
+</ul>
+<p>Contributors:</p>
+<ul>
+<li><a href="https://github.com/diw-zw" target="_blank" rel="noopener noreferrer">@diw-zw</a></li>
+<li><a href="https://github.com/QIW9" target="_blank" rel="noopener noreferrer">@QIW9</a></li>
+<li><a href="https://github.com/Goguzgungor" target="_blank" rel="noopener noreferrer">@Goguzgungor</a></li>
+<li><a href="https://github.com/googs1025" target="_blank" rel="noopener noreferrer">@googs1025</a></li>
+<li><a href="https://github.com/sohom-cs" target="_blank" rel="noopener noreferrer">@sohom-cs</a></li>
+<li><a href="https://github.com/whybeyoung" target="_blank" rel="noopener noreferrer">@whybeyoung</a></li>
+</ul>
+<h2 class="anchor anchorWithStickyNavbar_LWe7" id="major-bug-fixes">Major bug fixes<a href="https://rolebasedgroup.github.io/blog/2026/12/04/v0.9.0#major-bug-fixes" class="hash-link" aria-label="Direct link to Major bug fixes" title="Direct link to Major bug fixes">​</a></h2>
+<h3 class="anchor anchorWithStickyNavbar_LWe7" id="unexpected-statefulset-scale-down-and-capacity-recovery-failure">Unexpected StatefulSet scale-down and capacity recovery failure<a href="https://rolebasedgroup.github.io/blog/2026/12/04/v0.9.0#unexpected-statefulset-scale-down-and-capacity-recovery-failure" class="hash-link" aria-label="Direct link to Unexpected StatefulSet scale-down and capacity recovery failure" title="Direct link to Unexpected StatefulSet scale-down and capacity recovery failure">​</a></h3>
+<p>Fixes an issue where the legacy StatefulSet backend could be incorrectly scaled to zero when an upgrade hit read errors, and a case where capacity could not be restored when live replicas were insufficient. These failures no longer persist and affect service availability.</p>
+<p>Related PRs:</p>
+<ul>
+<li><a href="https://github.com/sgl-project/rbg/pull/540" target="_blank" rel="noopener noreferrer">#540</a> — fix(sts): preserve rollout errors to prevent scale-to-zero</li>
+<li><a href="https://github.com/sgl-project/rbg/pull/553" target="_blank" rel="noopener noreferrer">#553</a> — fix(sts): scale up before rolling when live replicas are low</li>
+</ul>
+<p>Contributors:</p>
+<ul>
+<li><a href="https://github.com/QIW9" target="_blank" rel="noopener noreferrer">@QIW9</a></li>
+</ul>
+<h3 class="anchor anchorWithStickyNavbar_LWe7" id="stateful-rollout-stalls-and-early-rollback-capacity-release">Stateful rollout stalls and early rollback capacity release<a href="https://rolebasedgroup.github.io/blog/2026/12/04/v0.9.0#stateful-rollout-stalls-and-early-rollback-capacity-release" class="hash-link" aria-label="Direct link to Stateful rollout stalls and early rollback capacity release" title="Direct link to Stateful rollout stalls and early rollback capacity release">​</a></h3>
+<p>Fixes stateful rolling updates stalling because of unhealthy instances, and persists rollback recovery state across controller restarts so temporary capacity is not released before replacement instances are ready.</p>
+<p>Upgrade the RoleInstanceSet CRD together with the controller. Otherwise, the affected rollback replacements wait. See the upgrade notes in the PRs below.</p>
+<p>Related PRs:</p>
+<ul>
+<li><a href="https://github.com/sgl-project/rbg/pull/470" target="_blank" rel="noopener noreferrer">#470</a> — fix: retry unhealthy update targets in Parallel rollouts</li>
+<li><a href="https://github.com/sgl-project/rbg/pull/484" target="_blank" rel="noopener noreferrer">#484</a> — fix: recover stateful rollout stalls</li>
+<li><a href="https://github.com/sgl-project/rbg/pull/508" target="_blank" rel="noopener noreferrer">#508</a> — fix: persist stateful rollback replacement state</li>
+</ul>
+<p>Contributors:</p>
+<ul>
+<li><a href="https://github.com/jiangLLM" target="_blank" rel="noopener noreferrer">@jiangLLM</a></li>
+<li><a href="https://github.com/diw-zw" target="_blank" rel="noopener noreferrer">@diw-zw</a></li>
+<li><a href="https://github.com/QIW9" target="_blank" rel="noopener noreferrer">@QIW9</a></li>
+</ul>
+<h3 class="anchor anchorWithStickyNavbar_LWe7" id="coordinated-update-stalls-and-canary-range-deviations">Coordinated update stalls and canary range deviations<a href="https://rolebasedgroup.github.io/blog/2026/12/04/v0.9.0#coordinated-update-stalls-and-canary-range-deviations" class="hash-link" aria-label="Direct link to Coordinated update stalls and canary range deviations" title="Direct link to Coordinated update stalls and canary range deviations">​</a></h3>
+<p>Fixes a mutual wait between role dependencies and coordinated updates. It also corrects percentage canary ranges and availability budgets across multiple policies, preventing stalled updates or updates that exceed the intended range.</p>
+<p>Related PRs:</p>
+<ul>
+<li><a href="https://github.com/sgl-project/rbg/pull/638" target="_blank" rel="noopener noreferrer">#638</a> — fix(coordination): resolve rollout deadlock between role dependencies and maxSkew coordination</li>
+<li><a href="https://github.com/sgl-project/rbg/pull/675" target="_blank" rel="noopener noreferrer">#675</a> — fix(coordination): compare merged rolling update values by role replicas</li>
+<li><a href="https://github.com/sgl-project/rbg/pull/684" target="_blank" rel="noopener noreferrer">#684</a> — fix(roleinstanceset): round a stateful percentage partition up</li>
+</ul>
+<p>Contributors:</p>
+<ul>
+<li><a href="https://github.com/saitejagirada" target="_blank" rel="noopener noreferrer">@saitejagirada</a></li>
+<li><a href="https://github.com/dundysm" target="_blank" rel="noopener noreferrer">@dundysm</a></li>
+</ul>
+<h3 class="anchor anchorWithStickyNavbar_LWe7" id="pods-unschedulable-under-exclusive-topology">Pods unschedulable under exclusive topology<a href="https://rolebasedgroup.github.io/blog/2026/12/04/v0.9.0#pods-unschedulable-under-exclusive-topology" class="hash-link" aria-label="Direct link to Pods unschedulable under exclusive topology" title="Direct link to Pods unschedulable under exclusive topology">​</a></h3>
+<p>Fixes Pods waiting indefinitely for scheduling when exclusive topology is enabled. Same-group placement and cross-group isolation now work as intended.</p>
+<p>Workloads that already enable exclusive topology may replace Pods after upgrading. Schedule a change window; see the PR below for the impact.</p>
+<p>Related PRs:</p>
+<ul>
+<li><a href="https://github.com/sgl-project/rbg/pull/588" target="_blank" rel="noopener noreferrer">#588</a> — fix: correct exclusive topology scheduling</li>
+</ul>
+<p>Contributors:</p>
+<ul>
+<li><a href="https://github.com/QIW9" target="_blank" rel="noopener noreferrer">@QIW9</a></li>
+</ul>
+<h3 class="anchor anchorWithStickyNavbar_LWe7" id="incorrect-instance-readiness">Incorrect instance readiness<a href="https://rolebasedgroup.github.io/blog/2026/12/04/v0.9.0#incorrect-instance-readiness" class="hash-link" aria-label="Direct link to Incorrect instance readiness" title="Direct link to Incorrect instance readiness">​</a></h3>
+<p>Fixes readiness being affected by short-lived Pod Ready condition changes, and new instances incorrectly reusing old Pod state and being considered ready. Upgrades now assess available capacity more accurately.</p>
+<p>Related PRs:</p>
+<ul>
+<li><a href="https://github.com/sgl-project/rbg/pull/461" target="_blank" rel="noopener noreferrer">#461</a> — fix: leave Pod Ready condition to kubelet; controller writes only readiness gates</li>
+<li><a href="https://github.com/sgl-project/rbg/pull/497" target="_blank" rel="noopener noreferrer">#497</a> — fix: require active owned Pods for RoleInstance readiness</li>
+</ul>
+<p>Contributors:</p>
+<ul>
+<li><a href="https://github.com/NoobDream2568" target="_blank" rel="noopener noreferrer">@NoobDream2568</a></li>
+<li><a href="https://github.com/riverzhang" target="_blank" rel="noopener noreferrer">@riverzhang</a></li>
+</ul>
+<h3 class="anchor anchorWithStickyNavbar_LWe7" id="stateful-instance-deletion-did-not-wait-for-traffic-draining">Stateful instance deletion did not wait for traffic draining<a href="https://rolebasedgroup.github.io/blog/2026/12/04/v0.9.0#stateful-instance-deletion-did-not-wait-for-traffic-draining" class="hash-link" aria-label="Direct link to Stateful instance deletion did not wait for traffic draining" title="Direct link to Stateful instance deletion did not wait for traffic draining">​</a></h3>
+<p>Fixes stateful instances skipping pre-delete lifecycle hooks during rebuild upgrades or scale-down. Businesses configured with hooks can finish draining traffic before the instance is removed. Draining logic remains the business's responsibility.</p>
+<p>Related PRs:</p>
+<ul>
+<li><a href="https://github.com/sgl-project/rbg/pull/558" target="_blank" rel="noopener noreferrer">#558</a> — fix(stateful): honor pre-delete lifecycle hooks</li>
+</ul>
+<p>Contributors:</p>
+<ul>
+<li><a href="https://github.com/delavet" target="_blank" rel="noopener noreferrer">@delavet</a></li>
+</ul>
+<h3 class="anchor anchorWithStickyNavbar_LWe7" id="whole-group-recovery-stopped-unexpectedly">Whole-group recovery stopped unexpectedly<a href="https://rolebasedgroup.github.io/blog/2026/12/04/v0.9.0#whole-group-recovery-stopped-unexpectedly" class="hash-link" aria-label="Direct link to Whole-group recovery stopped unexpectedly" title="Direct link to Whole-group recovery stopped unexpectedly">​</a></h3>
+<p>Fixes a case where, after a formerly ready instance became not ready, later member failures no longer triggered whole-group recovery. Instances that enable recovery after creation can also continue handling later failures while the first recovery is not yet ready.</p>
+<p>Related PRs:</p>
+<ul>
+<li><a href="https://github.com/sgl-project/rbg/pull/559" target="_blank" rel="noopener noreferrer">#559</a> — fix(roleinstance): recover after member loss instead of disabling the policy</li>
+<li><a href="https://github.com/sgl-project/rbg/pull/573" target="_blank" rel="noopener noreferrer">#573</a> — fix(restart): release recreation guard when pre-restart Pods are gone (#563)</li>
+</ul>
+<p>Contributors:</p>
+<ul>
+<li><a href="https://github.com/panxiaoquan" target="_blank" rel="noopener noreferrer">@panxiaoquan</a></li>
+<li><a href="https://github.com/diw-zw" target="_blank" rel="noopener noreferrer">@diw-zw</a></li>
+</ul>
+<h3 class="anchor anchorWithStickyNavbar_LWe7" id="warmup-jobs-failed-early-or-reported-false-completion">Warmup jobs failed early or reported false completion<a href="https://rolebasedgroup.github.io/blog/2026/12/04/v0.9.0#warmup-jobs-failed-early-or-reported-false-completion" class="hash-link" aria-label="Direct link to Warmup jobs failed early or reported false completion" title="Direct link to Warmup jobs failed early or reported false completion">​</a></h3>
+<p>When a target service has not yet been created or a Pod has not finished scheduling, warmup jobs now wait and continue instead of failing immediately or reporting completion without running warmup.</p>
+<p>The global timeout is measured from job creation. A running job that is already past the timeout when upgraded may fail immediately. See the upgrade notes in the PR below.</p>
+<p>Related PRs:</p>
+<ul>
+<li><a href="https://github.com/sgl-project/rbg/pull/478" target="_blank" rel="noopener noreferrer">#478</a> — fix: make warmup target waits recoverable and drop the CRD rule that freezes objects</li>
+</ul>
+<p>Contributors:</p>
+<ul>
+<li><a href="https://github.com/diw-zw" target="_blank" rel="noopener noreferrer">@diw-zw</a></li>
+</ul>]]></content:encoded>
+            <category>release</category>
+        </item>
+        <item>
+            <title><![CDATA[RBG v0.8.0 Released: Node Warmup, Inplace Scheduling, and More Resilient Recovery]]></title>
+            <link>https://rolebasedgroup.github.io/blog/2026/08/31/v0.8.0</link>
+            <guid>https://rolebasedgroup.github.io/blog/2026/08/31/v0.8.0</guid>
+            <pubDate>Mon, 31 Aug 2026 00:00:00 GMT</pubDate>
+            <description><![CDATA[RBG v0.8.0 adds node warmup, inplace scheduling, and restart backoff to reduce repeated resource preparation for inference services, and fixes scaling, rolling update, and upgrade compatibility issues.]]></description>
+            <content:encoded><![CDATA[<h2 class="anchor anchorWithStickyNavbar_LWe7" id="release-overview">Release Overview<a href="https://rolebasedgroup.github.io/blog/2026/08/31/v0.8.0#release-overview" class="hash-link" aria-label="Direct link to Release Overview" title="Direct link to Release Overview">​</a></h2>
+<p>v0.8.0 reduces repeated overhead during service startup and failure recovery through node warmup, inplace scheduling, and restart backoff, and fixes issues in scaling, rolling updates, and upgrade compatibility.</p>
+<p>Before upgrading, you must <a href="https://github.com/sgl-project/rbg/blob/v0.8.0/deploy/helm/rbgs/README.md#breaking-change-values-regrouped-in-chart-v080" target="_blank" rel="noopener noreferrer">migrate your custom Helm values</a>; old values will be ignored. The kubectl version used by the <a href="https://github.com/sgl-project/rbg/pull/437" target="_blank" rel="noopener noreferrer">CRD upgrade tool</a> has been updated to v1.37.0, so older clusters should <a href="https://kubernetes.io/releases/version-skew-policy/#kubectl" target="_blank" rel="noopener noreferrer">check version compatibility</a>. See the notes below for service discovery and alpha upgrade reminders.</p>
+<ul>
+<li><a href="https://github.com/sgl-project/rbg/releases/tag/v0.8.0" target="_blank" rel="noopener noreferrer">Release details</a></li>
+<li><a href="https://github.com/sgl-project/rbg/compare/v0.7.0...v0.8.0" target="_blank" rel="noopener noreferrer">Full changes since the previous stable release</a></li>
+</ul>
+<h2 class="anchor anchorWithStickyNavbar_LWe7" id="new-features">New Features<a href="https://rolebasedgroup.github.io/blog/2026/08/31/v0.8.0#new-features" class="hash-link" aria-label="Direct link to New Features" title="Direct link to New Features">​</a></h2>
+<h3 class="anchor anchorWithStickyNavbar_LWe7" id="node-warmup-prepare-images-and-runtime-environments-in-advance">Node warmup: prepare images and runtime environments in advance<a href="https://rolebasedgroup.github.io/blog/2026/08/31/v0.8.0#node-warmup-prepare-images-and-runtime-environments-in-advance" class="hash-link" aria-label="Direct link to Node warmup: prepare images and runtime environments in advance" title="Direct link to Node warmup: prepare images and runtime environments in advance">​</a></h3>
+<p>RoleBasedGroupWarmup can pre-pull images and run custom warmup tasks on specified nodes or nodes already used by an RBG, preparing resources for later deployment or upgrades. Tasks support concurrency control, retries, and timeouts, making it easier to manage warmup at scale.</p>
+<p>Related PRs:</p>
+<ul>
+<li><a href="https://github.com/sgl-project/rbg/pull/335" target="_blank" rel="noopener noreferrer">#335</a> — feat: support RoleBasedGroup Warmup (phase 1)</li>
+<li><a href="https://github.com/sgl-project/rbg/pull/379" target="_blank" rel="noopener noreferrer">#379</a> — feat: refactor and implement warmup</li>
+</ul>
+<p>Contributors:</p>
+<ul>
+<li><a href="https://github.com/TrafalgarZZZ" target="_blank" rel="noopener noreferrer">@TrafalgarZZZ</a></li>
+<li><a href="https://github.com/NoobDream2568" target="_blank" rel="noopener noreferrer">@NoobDream2568</a></li>
+</ul>
+<h3 class="anchor anchorWithStickyNavbar_LWe7" id="inplace-scheduling-let-rebuilt-pods-reuse-node-caches">Inplace scheduling: let rebuilt Pods reuse node caches<a href="https://rolebasedgroup.github.io/blog/2026/08/31/v0.8.0#inplace-scheduling-let-rebuilt-pods-reuse-node-caches" class="hash-link" aria-label="Direct link to Inplace scheduling: let rebuilt Pods reuse node caches" title="Direct link to Inplace scheduling: let rebuilt Pods reuse node caches">​</a></h3>
+<p>With inplace scheduling enabled, rebuilt Pods preferentially return to nodes previously used by the same workload, reusing existing image and model caches and avoiding repeated resource preparation.</p>
+<p>If you force Pods back to historical nodes, scheduling may fail when those nodes are unavailable. Before enabling this, review the <a href="https://github.com/sgl-project/rbg/blob/v0.8.0/doc/best-practice/zh/04-configuring-inplace-update-and-scheduling-policies.md" target="_blank" rel="noopener noreferrer">applicability and limitations</a>.</p>
+<p>Related PR:</p>
+<ul>
+<li><a href="https://github.com/sgl-project/rbg/pull/368" target="_blank" rel="noopener noreferrer">#368</a> — feat(rbg): support inplace scheduling</li>
+</ul>
+<p>Contributors:</p>
+<ul>
+<li><a href="https://github.com/NoobDream2568" target="_blank" rel="noopener noreferrer">@NoobDream2568</a></li>
+</ul>
+<h3 class="anchor anchorWithStickyNavbar_LWe7" id="restart-backoff-avoid-repeated-rebuilds-under-consecutive-failures">Restart backoff: avoid repeated rebuilds under consecutive failures<a href="https://rolebasedgroup.github.io/blog/2026/08/31/v0.8.0#restart-backoff-avoid-repeated-rebuilds-under-consecutive-failures" class="hash-link" aria-label="Direct link to Restart backoff: avoid repeated rebuilds under consecutive failures" title="Direct link to Restart backoff: avoid repeated rebuilds under consecutive failures">​</a></h3>
+<p>For role instances with linked failure recovery, rebuilds after consecutive failures are progressively delayed, avoiding repeated full-group Pod rebuilds in a short time. The first failure is still handled immediately, and subsequent retry intervals can be tuned for your workload.</p>
+<p>Backoff is enabled by default when existing workloads use this restart policy. To always rebuild immediately, follow the <a href="https://github.com/sgl-project/rbg/blob/v0.8.0/doc/features/failure-handling.md#disabling-backoff" target="_blank" rel="noopener noreferrer">failure handling docs</a> to disable it.</p>
+<p>Related PRs:</p>
+<ul>
+<li><a href="https://github.com/sgl-project/rbg/pull/394" target="_blank" rel="noopener noreferrer">#394</a> — feat: add exponential backoff for restart policy</li>
+<li><a href="https://github.com/sgl-project/rbg/pull/409" target="_blank" rel="noopener noreferrer">#409</a> — feat: add exponential backoff for restart policy with API and docs improvements</li>
+</ul>
+<p>Contributors:</p>
+<ul>
+<li><a href="https://github.com/Syspretor" target="_blank" rel="noopener noreferrer">@Syspretor</a></li>
+<li><a href="https://github.com/diw-zw" target="_blank" rel="noopener noreferrer">@diw-zw</a></li>
+</ul>
+<h3 class="anchor anchorWithStickyNavbar_LWe7" id="other-enhancements">Other enhancements<a href="https://rolebasedgroup.github.io/blog/2026/08/31/v0.8.0#other-enhancements" class="hash-link" aria-label="Direct link to Other enhancements" title="Direct link to Other enhancements">​</a></h3>
+<ul>
+<li><strong>Catch configuration errors earlier</strong>: invalid RBG names, duplicate component names, and manual replica edits that conflict with a bound ScalingAdapter are rejected at submission time. Existing duplicate components must be fixed before upgrading.</li>
+<li><strong>Tighter controller permissions on demand</strong>: new installations can disable legacy workload types and remove the associated permissions, while existing installations should keep the default compatibility settings. See <a href="https://github.com/sgl-project/rbg/blob/v0.8.0/deploy/helm/rbgs/README.md#deprecated-workload-types" target="_blank" rel="noopener noreferrer">usage limitations</a>.</li>
+<li><strong>Clearer audit information</strong>: each controller now identifies its API requests, making it easier to trace request origins in Kubernetes audit logs.</li>
+<li><strong>Model Express integration example</strong>: the Dynamo SGLang example now includes instructions for connecting a model distribution service to accelerate model delivery in RBG deployments.</li>
+</ul>
+<p>Related PRs:</p>
+<ul>
+<li><a href="https://github.com/sgl-project/rbg/pull/395" target="_blank" rel="noopener noreferrer">#395</a> — feat: add admission webhook for rbg</li>
+<li><a href="https://github.com/sgl-project/rbg/pull/435" target="_blank" rel="noopener noreferrer">#435</a> — fix: reject duplicate roleinstance component names</li>
+<li><a href="https://github.com/sgl-project/rbg/pull/416" target="_blank" rel="noopener noreferrer">#416</a> — feat: restrict v1alpha1 API compatibility RBAC via Helm toggle</li>
+<li><a href="https://github.com/sgl-project/rbg/pull/364" target="_blank" rel="noopener noreferrer">#364</a> — feat: add ua for every controller</li>
+<li><a href="https://github.com/sgl-project/rbg/pull/356" target="_blank" rel="noopener noreferrer">#356</a> — docs: add Model Express integration to Dynamo SGLang examples</li>
+</ul>
+<p>Contributors:</p>
+<ul>
+<li><a href="https://github.com/NoobDream2568" target="_blank" rel="noopener noreferrer">@NoobDream2568</a></li>
+<li><a href="https://github.com/googs1025" target="_blank" rel="noopener noreferrer">@googs1025</a></li>
+<li><a href="https://github.com/diw-zw" target="_blank" rel="noopener noreferrer">@diw-zw</a></li>
+<li><a href="https://github.com/vie-serendipity" target="_blank" rel="noopener noreferrer">@vie-serendipity</a></li>
+<li><a href="https://github.com/Syspretor" target="_blank" rel="noopener noreferrer">@Syspretor</a></li>
+</ul>
+<h2 class="anchor anchorWithStickyNavbar_LWe7" id="major-bug-fixes">Major Bug Fixes<a href="https://rolebasedgroup.github.io/blog/2026/08/31/v0.8.0#major-bug-fixes" class="hash-link" aria-label="Direct link to Major Bug Fixes" title="Direct link to Major Bug Fixes">​</a></h2>
+<h3 class="anchor anchorWithStickyNavbar_LWe7" id="keep-v070-objects-readable">Keep v0.7.0 objects readable<a href="https://rolebasedgroup.github.io/blog/2026/08/31/v0.8.0#keep-v070-objects-readable" class="hash-link" aria-label="Direct link to Keep v0.7.0 objects readable" title="Direct link to Keep v0.7.0 objects readable">​</a></h3>
+<p>Fixed an issue where a restart policy format change made old objects undecodable and prevented the controller from syncing. Upgrading from v0.7.0 requires no rewrite of existing restart policies.</p>
+<p>Users who deployed v0.8.0-alpha.3 or alpha.4 must delete and recreate affected RBGs and related resources following the <a href="https://github.com/sgl-project/rbg/blob/v0.8.0/doc/features/failure-handling.md#upgrading" target="_blank" rel="noopener noreferrer">upgrade instructions</a>. Schedule a maintenance window where workload rebuilds are acceptable.</p>
+<p>Related PR:</p>
+<ul>
+<li><a href="https://github.com/sgl-project/rbg/pull/424" target="_blank" rel="noopener noreferrer">#424</a> — fix: restore restartPolicy as a string to keep v0.7.0 objects decodable</li>
+</ul>
+<p>Contributors:</p>
+<ul>
+<li><a href="https://github.com/diw-zw" target="_blank" rel="noopener noreferrer">@diw-zw</a></li>
+</ul>
+<h3 class="anchor anchorWithStickyNavbar_LWe7" id="avoid-spurious-rollouts-when-configuration-is-unchanged">Avoid spurious rollouts when configuration is unchanged<a href="https://rolebasedgroup.github.io/blog/2026/08/31/v0.8.0#avoid-spurious-rollouts-when-configuration-is-unchanged" class="hash-link" aria-label="Direct link to Avoid spurious rollouts when configuration is unchanged" title="Direct link to Avoid spurious rollouts when configuration is unchanged">​</a></h3>
+<p>Fixed an issue where upgrading the controller triggered rolling updates even though application configuration had not changed, reducing unnecessary Pod rebuilds and model reloads.</p>
+<p>Related PRs:</p>
+<ul>
+<li><a href="https://github.com/sgl-project/rbg/pull/433" target="_blank" rel="noopener noreferrer">#433</a> — fix: add semantic revision equality check to prevent spurious rollouts</li>
+<li><a href="https://github.com/sgl-project/rbg/pull/439" target="_blank" rel="noopener noreferrer">#439</a> — Fix/upgrade spurious rollout and identity labels</li>
+</ul>
+<p>Contributors:</p>
+<ul>
+<li><a href="https://github.com/diw-zw" target="_blank" rel="noopener noreferrer">@diw-zw</a></li>
+</ul>
+<h3 class="anchor anchorWithStickyNavbar_LWe7" id="prevent-unexpected-scale-down-after-configuration-updates">Prevent unexpected scale-down after configuration updates<a href="https://rolebasedgroup.github.io/blog/2026/08/31/v0.8.0#prevent-unexpected-scale-down-after-configuration-updates" class="hash-link" aria-label="Direct link to Prevent unexpected scale-down after configuration updates" title="Direct link to Prevent unexpected scale-down after configuration updates">​</a></h3>
+<p>When role replicas are managed by a bound ScalingAdapter, Helm upgrades or external configuration updates could previously cause replica counts to fall back. This release keeps the actual workload consistent with the autoscaling target to avoid unintended Pod scale-down.</p>
+<p>Related PR:</p>
+<ul>
+<li><a href="https://github.com/sgl-project/rbg/pull/306" target="_blank" rel="noopener noreferrer">#306</a> — fix(rbg-controller): override role.Replicas from bound RBGSA</li>
+</ul>
+<p>Contributors:</p>
+<ul>
+<li><a href="https://github.com/sebest" target="_blank" rel="noopener noreferrer">@sebest</a></li>
+</ul>
+<h3 class="anchor anchorWithStickyNavbar_LWe7" id="fix-coordinated-update-stalls-for-single-replica-roles">Fix coordinated update stalls for single-replica roles<a href="https://rolebasedgroup.github.io/blog/2026/08/31/v0.8.0#fix-coordinated-update-stalls-for-single-replica-roles" class="hash-link" aria-label="Direct link to Fix coordinated update stalls for single-replica roles" title="Direct link to Fix coordinated update stalls for single-replica roles">​</a></h3>
+<p>Fixed an issue where single-replica roles could not begin updates while all instances were not ready, constrained by coordinated rolling update progress rules, allowing such deployments to proceed with version changes.</p>
+<p>Related PR:</p>
+<ul>
+<li><a href="https://github.com/sgl-project/rbg/pull/308" target="_blank" rel="noopener noreferrer">#308</a> — fix: coordinatedPolicy rollingUpdate maxSkew stall RoleInstanceSet</li>
+</ul>
+<p>Contributors:</p>
+<ul>
+<li><a href="https://github.com/JasonHe-WQ" target="_blank" rel="noopener noreferrer">@JasonHe-WQ</a></li>
+</ul>
+<h3 class="anchor anchorWithStickyNavbar_LWe7" id="fix-small-replica-updates-and-scale-to-zero-rejections">Fix small-replica updates and scale-to-zero rejections<a href="https://rolebasedgroup.github.io/blog/2026/08/31/v0.8.0#fix-small-replica-updates-and-scale-to-zero-rejections" class="hash-link" aria-label="Direct link to Fix small-replica updates and scale-to-zero rejections" title="Direct link to Fix small-replica updates and scale-to-zero rejections">​</a></h3>
+<p>Corrected validation of percentage-based update strategies for small replica counts, preventing valid rolling updates from being rejected, and fixed a case where roles could not scale to zero when a percentage-based unavailable budget was used.</p>
+<p>Related PRs:</p>
+<ul>
+<li><a href="https://github.com/sgl-project/rbg/pull/382" target="_blank" rel="noopener noreferrer">#382</a> — feat: compute maxUnavailable correctly when validating rollout strategy</li>
+<li><a href="https://github.com/sgl-project/rbg/pull/431" target="_blank" rel="noopener noreferrer">#431</a> — fix: validate rolling strategy only when replicas gt 0</li>
+</ul>
+<p>Contributors:</p>
+<ul>
+<li><a href="https://github.com/vie-serendipity" target="_blank" rel="noopener noreferrer">@vie-serendipity</a></li>
+</ul>
+<h3 class="anchor anchorWithStickyNavbar_LWe7" id="make-update-strategy-and-grace-period-take-effect-as-configured">Make update strategy and grace period take effect as configured<a href="https://rolebasedgroup.github.io/blog/2026/08/31/v0.8.0#make-update-strategy-and-grace-period-take-effect-as-configured" class="hash-link" aria-label="Direct link to Make update strategy and grace period take effect as configured" title="Direct link to Make update strategy and grace period take effect as configured">​</a></h3>
+<p>Fixed issues where the inplace update grace period was ignored and some update paths did not respect the configured strategy. Workloads now choose inplace update or rebuild according to configuration and honor the configured wait time before inplace updates.</p>
+<p>Related PR:</p>
+<ul>
+<li><a href="https://github.com/sgl-project/rbg/pull/393" target="_blank" rel="noopener noreferrer">#393</a> — fix: handle GracePeriodSeconds not correctly working and respect UpdateStrategy.Type</li>
+</ul>
+<p>Contributors:</p>
+<ul>
+<li><a href="https://github.com/NoobDream2568" target="_blank" rel="noopener noreferrer">@NoobDream2568</a></li>
+</ul>
+<h3 class="anchor anchorWithStickyNavbar_LWe7" id="restore-dns-identity-for-worker-pods">Restore DNS identity for worker Pods<a href="https://rolebasedgroup.github.io/blog/2026/08/31/v0.8.0#restore-dns-identity-for-worker-pods" class="hash-link" aria-label="Direct link to Restore DNS identity for worker Pods" title="Direct link to Restore DNS identity for worker Pods">​</a></h3>
+<p>Fixed an issue where workers in leader-worker roles of a RoleInstanceSet lacked individual DNS names when the shared Service selected all Pods, so components relying on Pod DNS names can now discover workers.</p>
+<p>Upgrade note: when no selection is specified, only the leader is exposed by default. Users relying on worker service discovery must explicitly select <code>All</code>. Existing explicit <code>All</code> configurations will also trigger worker rebuilds due to this fix, so plan a change window following the <a href="https://github.com/sgl-project/rbg/blob/v0.8.0/keps/260-leaderonly-service/README.md#upgrade-considerations" target="_blank" rel="noopener noreferrer">upgrade considerations</a>.</p>
+<p>Related PR:</p>
+<ul>
+<li><a href="https://github.com/sgl-project/rbg/pull/418" target="_blank" rel="noopener noreferrer">#418</a> — fix: worker pods get no DNS identity under sharedServiceSelection=All</li>
+</ul>
+<p>Contributors:</p>
+<ul>
+<li><a href="https://github.com/diw-zw" target="_blank" rel="noopener noreferrer">@diw-zw</a></li>
+</ul>]]></content:encoded>
+            <category>release</category>
+        </item>
+        <item>
+            <title><![CDATA[RBG v0.7.0-alpha.2 Released]]></title>
+            <link>https://rolebasedgroup.github.io/blog/2026/04/01/v0.7.0-alpha.2</link>
+            <guid>https://rolebasedgroup.github.io/blog/2026/04/01/v0.7.0-alpha.2</guid>
+            <pubDate>Wed, 01 Apr 2026 00:00:00 GMT</pubDate>
+            <description><![CDATA[We're excited to announce the release of RBG v0.7.0-alpha.2!]]></description>
+            <content:encoded><![CDATA[<p>We're excited to announce the release of RBG v0.7.0-alpha.2!</p>
+<h2 class="anchor anchorWithStickyNavbar_LWe7" id="whats-new">What's New<a href="https://rolebasedgroup.github.io/blog/2026/04/01/v0.7.0-alpha.2#whats-new" class="hash-link" aria-label="Direct link to What's New" title="Direct link to What's New">​</a></h2>
+<p>This alpha release includes several improvements and new features. Please check out the <a href="https://github.com/sgl-project/rbg/releases/tag/v0.7.0-alpha.2" target="_blank" rel="noopener noreferrer">release notes</a> for more details.</p>
+<h2 class="anchor anchorWithStickyNavbar_LWe7" id="getting-started">Getting Started<a href="https://rolebasedgroup.github.io/blog/2026/04/01/v0.7.0-alpha.2#getting-started" class="hash-link" aria-label="Direct link to Getting Started" title="Direct link to Getting Started">​</a></h2>
+<p>Install the latest version:</p>
+<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#393A34;--prism-background-color:#f6f8fa"><div class="codeBlockContent_biex"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#393A34;background-color:#f6f8fa"><code class="codeBlockLines_e6Vv"><span class="token-line" style="color:#393A34"><span class="token plain">kubectl apply --server-side </span><span class="token parameter variable" style="color:#36acaa">-f</span><span class="token plain"> https://github.com/sgl-project/rbg/releases/download/v0.7.0-alpha.2/manifests.yaml</span><br></span></code></pre><div class="buttonGroup__atx"><button type="button" aria-label="Copy code to clipboard" title="Copy" class="clean-btn"><span class="copyButtonIcons_eSgA" aria-hidden="true"><svg viewBox="0 0 24 24" class="copyButtonIcon_y97N"><path fill="currentColor" d="M19,21H8V7H19M19,5H8A2,2 0 0,0 6,7V21A2,2 0 0,0 8,23H19A2,2 0 0,0 21,21V7A2,2 0 0,0 19,5M16,1H4A2,2 0 0,0 2,3V17H4V3H16V1Z"></path></svg><svg viewBox="0 0 24 24" class="copyButtonSuccessIcon_LjdS"><path fill="currentColor" d="M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z"></path></svg></span></button></div></div></div>
+<h2 class="anchor anchorWithStickyNavbar_LWe7" id="feedback">Feedback<a href="https://rolebasedgroup.github.io/blog/2026/04/01/v0.7.0-alpha.2#feedback" class="hash-link" aria-label="Direct link to Feedback" title="Direct link to Feedback">​</a></h2>
+<p>We welcome your feedback! Please report any issues on <a href="https://github.com/sgl-project/rbg/issues" target="_blank" rel="noopener noreferrer">GitHub</a>.</p>]]></content:encoded>
+            <category>release</category>
+            <category>alpha</category>
+        </item>
+        <item>
+            <title><![CDATA[RBG v0.4.0 Released]]></title>
+            <link>https://rolebasedgroup.github.io/blog/2025/09/23/v0.4.0</link>
+            <guid>https://rolebasedgroup.github.io/blog/2025/09/23/v0.4.0</guid>
+            <pubDate>Tue, 23 Sep 2025 00:00:00 GMT</pubDate>
+            <description><![CDATA[We're excited to announce the release of RBG v0.4.0!]]></description>
+            <content:encoded><![CDATA[<p>We're excited to announce the release of RBG v0.4.0!</p>
+<h2 class="anchor anchorWithStickyNavbar_LWe7" id="key-features">Key Features<a href="https://rolebasedgroup.github.io/blog/2025/09/23/v0.4.0#key-features" class="hash-link" aria-label="Direct link to Key Features" title="Direct link to Key Features">​</a></h2>
+<p>This release includes:</p>
+<ul>
+<li>Improved multi-role coordination</li>
+<li>Enhanced autoscaling support</li>
+<li>Better failure handling mechanisms</li>
+</ul>
+<p>Check out the <a href="https://github.com/sgl-project/rbg/releases/tag/v0.4.0" target="_blank" rel="noopener noreferrer">release notes</a> for complete details.</p>
+<h2 class="anchor anchorWithStickyNavbar_LWe7" id="version-compatibility">Version Compatibility<a href="https://rolebasedgroup.github.io/blog/2025/09/23/v0.4.0#version-compatibility" class="hash-link" aria-label="Direct link to Version Compatibility" title="Direct link to Version Compatibility">​</a></h2>
+<table><thead><tr><th style="text-align:center">RBG Version</th><th style="text-align:center">Kubernetes Version</th><th style="text-align:center">LeaderWorkerSet Version</th></tr></thead><tbody><tr><td style="text-align:center">v0.4.0</td><td style="text-align:center">&gt;=v1.28.x</td><td style="text-align:center">&gt;=v0.7.0</td></tr></tbody></table>]]></content:encoded>
+            <category>release</category>
+        </item>
+        <item>
+            <title><![CDATA[Introducing RoleBasedGroup]]></title>
+            <link>https://rolebasedgroup.github.io/blog/2025/08/28/introducing-rbg</link>
+            <guid>https://rolebasedgroup.github.io/blog/2025/08/28/introducing-rbg</guid>
+            <pubDate>Thu, 28 Aug 2025 00:00:00 GMT</pubDate>
+            <description><![CDATA[RoleBasedGroup (RBG) is a Kubernetes API for orchestrating distributed, stateful AI inference workloads.]]></description>
+            <content:encoded><![CDATA[<p>RoleBasedGroup (RBG) is a Kubernetes API for orchestrating distributed, stateful AI inference workloads.</p>
+<h2 class="anchor anchorWithStickyNavbar_LWe7" id="why-rbg">Why RBG?<a href="https://rolebasedgroup.github.io/blog/2025/08/28/introducing-rbg#why-rbg" class="hash-link" aria-label="Direct link to Why RBG?" title="Direct link to Why RBG?">​</a></h2>
+<p>Traditional Kubernetes primitives are ill-suited for LLM inference services that:</p>
+<ul>
+<li>Run as multi-role topologies (gateway/router/prefill/decode)</li>
+<li>Are performance-sensitive to GPU/network topology</li>
+<li>Require atomic, cross-role operations</li>
+</ul>
+<p>RBG treats an inference service as a <strong>role-based group</strong>, managing it as a single coordinated unit.</p>
+<h2 class="anchor anchorWithStickyNavbar_LWe7" id="the-scope-framework">The SCOPE Framework<a href="https://rolebasedgroup.github.io/blog/2025/08/28/introducing-rbg#the-scope-framework" class="hash-link" aria-label="Direct link to The SCOPE Framework" title="Direct link to The SCOPE Framework">​</a></h2>
+<p>RBG provides five core capabilities:</p>
+<ul>
+<li><strong>Stable</strong> - Topology-aware deterministic operations</li>
+<li><strong>Coordination</strong> - Cross-role policy engine</li>
+<li><strong>Orchestration</strong> - Role dependencies and startup sequences</li>
+<li><strong>Performance</strong> - Topology-aware placement</li>
+<li><strong>Extensible</strong> - Future-proof deployment abstraction</li>
+</ul>
+<h2 class="anchor anchorWithStickyNavbar_LWe7" id="getting-started">Getting Started<a href="https://rolebasedgroup.github.io/blog/2025/08/28/introducing-rbg#getting-started" class="hash-link" aria-label="Direct link to Getting Started" title="Direct link to Getting Started">​</a></h2>
+<p>Check out our <a href="https://rolebasedgroup.github.io/docs/quick_start">Quick Start Guide</a> to begin deploying LLM inference services with RBG.</p>]]></content:encoded>
+            <category>announcement</category>
+        </item>
+    </channel>
+</rss>

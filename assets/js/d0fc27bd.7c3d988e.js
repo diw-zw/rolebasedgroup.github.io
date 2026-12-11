@@ -1,0 +1,1 @@
+"use strict";(self.webpackChunkrbg_website=self.webpackChunkrbg_website||[]).push([[4116],{7805:e=>{e.exports=JSON.parse('{"metadata":{"permalink":"/proposal","page":1,"postsPerPage":10,"totalPages":1,"totalCount":1,"blogDescription":"RBG design discussions, lifecycle collaboration, and technical proposals.","blogTitle":"RBG Proposals"}}')}}]);

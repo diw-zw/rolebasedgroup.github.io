@@ -1,0 +1,1 @@
+"use strict";(self.webpackChunkrbg_website=self.webpackChunkrbg_website||[]).push([[3649],{1999:e=>{e.exports=JSON.parse('{"metadata":{"permalink":"/zh-CN/blog","page":1,"postsPerPage":10,"totalPages":1,"totalCount":5,"blogDescription":"RBG \u7248\u672c\u53d1\u5e03\u4e0e\u6280\u672f\u5206\u4eab","blogTitle":"RBG \u535a\u5ba2"}}')}}]);

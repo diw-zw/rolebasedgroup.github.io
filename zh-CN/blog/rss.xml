@@ -1,0 +1,456 @@
+<?xml version="1.0" encoding="utf-8"?><?xml-stylesheet type="text/xsl" href="rss.xsl"?>
+<rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+    <channel>
+        <title>RBG Blog</title>
+        <link>https://rolebasedgroup.github.io/zh-CN/blog</link>
+        <description>RBG Blog</description>
+        <lastBuildDate>Fri, 04 Dec 2026 00:00:00 GMT</lastBuildDate>
+        <docs>https://validator.w3.org/feed/docs/rss2.html</docs>
+        <generator>https://github.com/jpmonette/feed</generator>
+        <language>zh-CN</language>
+        <item>
+            <title><![CDATA[RBG v0.9.0 发布：服务组滚动升级与精细化实例管理]]></title>
+            <link>https://rolebasedgroup.github.io/zh-CN/blog/2026/12/04/v0.9.0</link>
+            <guid>https://rolebasedgroup.github.io/zh-CN/blog/2026/12/04/v0.9.0</guid>
+            <pubDate>Fri, 04 Dec 2026 00:00:00 GMT</pubDate>
+            <description><![CDATA[RBG v0.9.0 支持服务组滚动升级、指定实例缩容和精细化运行环境注入，补充状态诊断与监控，并修复升级、调度和故障恢复中的可用性问题。]]></description>
+            <content:encoded><![CDATA[<h2 class="anchor anchorWithStickyNavbar_LWe7" id="版本总结">版本总结<a href="https://rolebasedgroup.github.io/zh-CN/blog/2026/12/04/v0.9.0#%E7%89%88%E6%9C%AC%E6%80%BB%E7%BB%93" class="hash-link" aria-label="版本总结的直接链接" title="版本总结的直接链接">​</a></h2>
+<p>RBG v0.9.0 带来服务组滚动升级、指定实例缩容和精细化运行环境注入，并补齐状态诊断与监控，让多实例推理服务更便于发布和运维。</p>
+<p>升级提醒：本版拒绝新增旧 workload 类型，存量兼容不等于自动迁移。v1alpha1 将在 v0.10.0 停服，迁移会重建 Pod 并中断对应 Role，请先阅读<a href="https://github.com/sgl-project/rbg/blob/v0.9.0/doc/zh/migration-v1alpha1-to-v1alpha2.md" target="_blank" rel="noopener noreferrer">升级与迁移指南</a>。</p>
+<ul>
+<li><a href="https://github.com/sgl-project/rbg/releases/tag/v0.9.0" target="_blank" rel="noopener noreferrer">Release 详情</a></li>
+<li><a href="https://github.com/sgl-project/rbg/compare/v0.8.0...v0.9.0" target="_blank" rel="noopener noreferrer">相较上一正式版本 v0.8.0 的完整变更</a></li>
+</ul>
+<h2 class="anchor anchorWithStickyNavbar_LWe7" id="新特性">新特性<a href="https://rolebasedgroup.github.io/zh-CN/blog/2026/12/04/v0.9.0#%E6%96%B0%E7%89%B9%E6%80%A7" class="hash-link" aria-label="新特性的直接链接" title="新特性的直接链接">​</a></h2>
+<h3 class="anchor anchorWithStickyNavbar_LWe7" id="服务组滚动升级">服务组滚动升级<a href="https://rolebasedgroup.github.io/zh-CN/blog/2026/12/04/v0.9.0#%E6%9C%8D%E5%8A%A1%E7%BB%84%E6%BB%9A%E5%8A%A8%E5%8D%87%E7%BA%A7" class="hash-link" aria-label="服务组滚动升级的直接链接" title="服务组滚动升级的直接链接">​</a></h3>
+<p>RoleBasedGroupSet 新增可选的分批升级能力，可限制同时不可用的服务组数量，并保留部分组做灰度验证。未启用时保持原有更新行为。</p>
+<p>相关 PR：</p>
+<ul>
+<li><a href="https://github.com/sgl-project/rbg/pull/474" target="_blank" rel="noopener noreferrer">#474</a> — feat: support RoleBasedGroupSet rolling update</li>
+</ul>
+<p>贡献者：</p>
+<ul>
+<li><a href="https://github.com/NoobDream2568" target="_blank" rel="noopener noreferrer">@NoobDream2568</a></li>
+</ul>
+<h3 class="anchor anchorWithStickyNavbar_LWe7" id="有状态实例指定缩容">有状态实例指定缩容<a href="https://rolebasedgroup.github.io/zh-CN/blog/2026/12/04/v0.9.0#%E6%9C%89%E7%8A%B6%E6%80%81%E5%AE%9E%E4%BE%8B%E6%8C%87%E5%AE%9A%E7%BC%A9%E5%AE%B9" class="hash-link" aria-label="有状态实例指定缩容的直接链接" title="有状态实例指定缩容的直接链接">​</a></h3>
+<p>缩容时可以优先移除选中的实例，后续扩容也能避开这些序号，保留其他实例的身份。本期仅支持未受 RoleBasedGroupSet 管理、采用原生有状态 RoleInstanceSet 的角色。</p>
+<p>该能力仍处于 Alpha 阶段，启用前须完成所有控制器副本的升级，降级前须恢复连续成员。摘流和数据迁移仍需自行安排，详见<a href="https://github.com/sgl-project/rbg/blob/v0.9.0/doc/features/selective-scale-down.zh-CN.md" target="_blank" rel="noopener noreferrer">使用说明</a>。</p>
+<p>相关 PR：</p>
+<ul>
+<li><a href="https://github.com/sgl-project/rbg/pull/538" target="_blank" rel="noopener noreferrer">#538</a> — feat: implement stateful selective scale-down</li>
+</ul>
+<p>贡献者：</p>
+<ul>
+<li><a href="https://github.com/riverzhang" target="_blank" rel="noopener noreferrer">@riverzhang</a></li>
+</ul>
+<h3 class="anchor anchorWithStickyNavbar_LWe7" id="按角色设置-gang-调度门槛">按角色设置 Gang 调度门槛<a href="https://rolebasedgroup.github.io/zh-CN/blog/2026/12/04/v0.9.0#%E6%8C%89%E8%A7%92%E8%89%B2%E8%AE%BE%E7%BD%AE-gang-%E8%B0%83%E5%BA%A6%E9%97%A8%E6%A7%9B" class="hash-link" aria-label="按角色设置 Gang 调度门槛的直接链接" title="按角色设置 Gang 调度门槛的直接链接">​</a></h3>
+<p>Gang 调度支持为不同角色设置最低副本要求，满足门槛即可开始调度，不必等待全部目标副本。该能力适用于 Volcano 1.14 及以上版本与原生 RoleInstanceSet 工作负载。</p>
+<p>自动扩缩容的下限需与调度门槛协调，否则角色变更会等待配置恢复一致，详见<a href="https://github.com/sgl-project/rbg/blob/v0.9.0/doc/features/gang-scheduling.md" target="_blank" rel="noopener noreferrer">Gang 调度说明</a>。</p>
+<p>相关 PR：</p>
+<ul>
+<li><a href="https://github.com/sgl-project/rbg/pull/434" target="_blank" rel="noopener noreferrer">#434</a> — Implement kep-430</li>
+</ul>
+<p>贡献者：</p>
+<ul>
+<li><a href="https://github.com/diw-zw" target="_blank" rel="noopener noreferrer">@diw-zw</a></li>
+</ul>
+<h3 class="anchor anchorWithStickyNavbar_LWe7" id="更精细的运行环境注入">更精细的运行环境注入<a href="https://rolebasedgroup.github.io/zh-CN/blog/2026/12/04/v0.9.0#%E6%9B%B4%E7%B2%BE%E7%BB%86%E7%9A%84%E8%BF%90%E8%A1%8C%E7%8E%AF%E5%A2%83%E6%B3%A8%E5%85%A5" class="hash-link" aria-label="更精细的运行环境注入的直接链接" title="更精细的运行环境注入的直接链接">​</a></h3>
+<p>Engine Runtime Profile 可定向应用到指定组件和容器，按需补充启动命令、环境变量或挂载，减少重复维护公共运行配置的工作。</p>
+<p>被引用的 Profile 不再允许直接修改配置或删除，更新时需创建新 Profile 并切换引用。新增注入配置应在 CRD、控制器升级完成后写入，降级前须移除，详见<a href="https://github.com/sgl-project/rbg/blob/v0.9.0/doc/features/engine-runtime.md" target="_blank" rel="noopener noreferrer">升级与回滚说明</a>。</p>
+<p>相关 PR：</p>
+<ul>
+<li><a href="https://github.com/sgl-project/rbg/pull/571" target="_blank" rel="noopener noreferrer">#571</a> — feat: implement KEP-531 engine runtime profile injection</li>
+<li><a href="https://github.com/sgl-project/rbg/pull/601" target="_blank" rel="noopener noreferrer">#601</a> — docs(kep-531): amend the KEP for webhook placement; add upgrade/rollback docs and examples</li>
+</ul>
+<p>贡献者：</p>
+<ul>
+<li><a href="https://github.com/vicoooo26" target="_blank" rel="noopener noreferrer">@vicoooo26</a></li>
+</ul>
+<h3 class="anchor anchorWithStickyNavbar_LWe7" id="更紧凑的服务发现配置">更紧凑的服务发现配置<a href="https://rolebasedgroup.github.io/zh-CN/blog/2026/12/04/v0.9.0#%E6%9B%B4%E7%B4%A7%E5%87%91%E7%9A%84%E6%9C%8D%E5%8A%A1%E5%8F%91%E7%8E%B0%E9%85%8D%E7%BD%AE" class="hash-link" aria-label="更紧凑的服务发现配置的直接链接" title="更紧凑的服务发现配置的直接链接">​</a></h3>
+<p>新的发现配置格式减少了逐实例地址枚举的体积，缓解大型服务组触及 ConfigMap 大小限制的问题。挂载对象名称保持不变，现有业务可按计划迁移。</p>
+<p>新建的原生 RoleInstanceSet 服务默认使用新格式，存量未迁移对象和旧有状态后端保持旧格式。读取配置的程序须适配后再切换，详见<a href="https://github.com/sgl-project/rbg/blob/v0.9.0/doc/zh/migration-v1alpha1-to-v1alpha2.md" target="_blank" rel="noopener noreferrer">版本与迁移说明</a>。</p>
+<p>相关 PR：</p>
+<ul>
+<li><a href="https://github.com/sgl-project/rbg/pull/631" target="_blank" rel="noopener noreferrer">#631</a> — Implement compact discovery ConfigMap content (KEP-576)</li>
+</ul>
+<p>贡献者：</p>
+<ul>
+<li><a href="https://github.com/diw-zw" target="_blank" rel="noopener noreferrer">@diw-zw</a></li>
+</ul>
+<h3 class="anchor anchorWithStickyNavbar_LWe7" id="更清楚的进度与阻塞原因">更清楚的进度与阻塞原因<a href="https://rolebasedgroup.github.io/zh-CN/blog/2026/12/04/v0.9.0#%E6%9B%B4%E6%B8%85%E6%A5%9A%E7%9A%84%E8%BF%9B%E5%BA%A6%E4%B8%8E%E9%98%BB%E5%A1%9E%E5%8E%9F%E5%9B%A0" class="hash-link" aria-label="更清楚的进度与阻塞原因的直接链接" title="更清楚的进度与阻塞原因的直接链�接">​</a></h3>
+<p>新增实例生命周期和进度状态，区分正在创建、更新、恢复与等待资源等情况。全部角色使用 RoleInstanceSet 的 RBG 还可汇总阻塞原因，便于定位服务为何迟迟未就绪。</p>
+<p>旧的 <code>FailedScale</code>、<code>FailedUpdate</code> 状态条件会被移除，依赖它们的告警和自动化须随升级迁移到 <code>Progressing</code> 与 Warning Events，详见下方 PR 的升级说明。</p>
+<p>相关 PR：</p>
+<ul>
+<li><a href="https://github.com/sgl-project/rbg/pull/572" target="_blank" rel="noopener noreferrer">#572</a> — feat(status): implement the KEP-502 workload status model</li>
+</ul>
+<p>贡献者：</p>
+<ul>
+<li><a href="https://github.com/diw-zw" target="_blank" rel="noopener noreferrer">@diw-zw</a></li>
+</ul>
+<h3 class="anchor anchorWithStickyNavbar_LWe7" id="为整组故障恢复设置上限">为整组故障恢复设置上限<a href="https://rolebasedgroup.github.io/zh-CN/blog/2026/12/04/v0.9.0#%E4%B8%BA%E6%95%B4%E7%BB%84%E6%95%85%E9%9A%9C%E6%81%A2%E5%A4%8D%E8%AE%BE%E7%BD%AE%E4%B8%8A%E9%99%90" class="hash-link" aria-label="为整组故障恢复设置上限的直接链接" title="为整组故障恢复设置上限的直接链接">​</a></h3>
+<p>原生 RoleInstanceSet 的多 Pod 实例可设置整组恢复次数上限，耗尽后停止自动恢复，保留符合条件的 Pod 对象供排查。保留对象不代表容器仍在运行，也不保证日志留存。</p>
+<p>此功能须通过 v1alpha2 管理，降级前必须完成文档要求的清理。使用过早期 alpha 的用户还需检查预算兼容性，详见<a href="https://github.com/sgl-project/rbg/blob/v0.9.0/doc/features/failure-handling.md" target="_blank" rel="noopener noreferrer">故障恢复说明</a>。</p>
+<p>相关 PR：</p>
+<ul>
+<li><a href="https://github.com/sgl-project/rbg/pull/560" target="_blank" rel="noopener noreferrer">#560</a> — feat(roleinstance): bound group recovery with maxGroupRestarts</li>
+<li><a href="https://github.com/sgl-project/rbg/pull/637" target="_blank" rel="noopener noreferrer">#637</a> — fix(roleinstance): harden restart budget lifecycle and reduce API reads</li>
+</ul>
+<p>贡献者：</p>
+<ul>
+<li><a href="https://github.com/panxiaoquan" target="_blank" rel="noopener noreferrer">@panxiaoquan</a></li>
+</ul>
+<h3 class="anchor anchorWithStickyNavbar_LWe7" id="降低-pod-缓存内存开销">降低 Pod 缓存内存开销<a href="https://rolebasedgroup.github.io/zh-CN/blog/2026/12/04/v0.9.0#%E9%99%8D%E4%BD%8E-pod-%E7%BC%93%E5%AD%98%E5%86%85%E5%AD%98%E5%BC%80%E9%94%80" class="hash-link" aria-label="降低 Pod 缓存内存开销的直接链接" title="降低 Pod 缓存内存开销的直接链接">​</a></h3>
+<p>共享集群可启用 Pod 缓存过滤，减少无关 Pod 占用的控制器内存，并通过新增指标观察缓存规模和同步情况。该能力处于 Alpha 阶段，默认关闭，可结合自身集群评估后启用。</p>
+<p>升级用户应先检查已有 Pod 的标记与迁移要求，详见 <a href="https://github.com/sgl-project/rbg/blob/v0.9.0/deploy/helm/rbgs/README.md" target="_blank" rel="noopener noreferrer">Helm 配置说明</a>。</p>
+<p>相关 PR：</p>
+<ul>
+<li><a href="https://github.com/sgl-project/rbg/pull/635" target="_blank" rel="noopener noreferrer">#635</a> — feat: implement KEP-284 pod cache filtering</li>
+<li><a href="https://github.com/sgl-project/rbg/pull/677" target="_blank" rel="noopener noreferrer">#677</a> — feat(podcache): add Prometheus metrics for Pod cache</li>
+</ul>
+<p>贡献者：</p>
+<ul>
+<li><a href="https://github.com/QIW9" target="_blank" rel="noopener noreferrer">@QIW9</a></li>
+</ul>
+<h3 class="anchor anchorWithStickyNavbar_LWe7" id="其他功能增强">其他功能增强<a href="https://rolebasedgroup.github.io/zh-CN/blog/2026/12/04/v0.9.0#%E5%85%B6%E4%BB%96%E5%8A%9F%E8%83%BD%E5%A2%9E%E5%BC%BA" class="hash-link" aria-label="其他功能增强的直接链接" title="其他功能增强的直接链接">​</a></h3>
+<ul>
+<li><strong>控制器监控</strong>：提供 Prometheus 采集配置与 Grafana 看板，便于观察调谐错误、工作队列和控制器资源使用情况。</li>
+<li><strong>主机网络端口调度</strong>：将分配的主机网络端口提供给调度器，减少同节点端口冲突导致的启动失败。</li>
+<li><strong>预热执行结果</strong>：自定义预热动作支持超时控制和节点、容器级执行结果，便于判断预热是否完成及失败位置。</li>
+<li><strong>控制器维护保护</strong>：新增默认中断保护和节点分散配置，降低节点维护对多副本控制器的影响，复用旧 Helm values 时需按<a href="https://github.com/sgl-project/rbg/blob/v0.9.0/deploy/helm/rbgs/README.md" target="_blank" rel="noopener noreferrer">升级说明</a>启用新增默认项。</li>
+<li><strong>模型部署示例</strong>：补充 GLM-5.2、Kimi-K3 与 B300 上 GLM-5.3 的部署参考，具体资源和网络配置仍需按环境调整。</li>
+</ul>
+<p>相关 PR：</p>
+<ul>
+<li><a href="https://github.com/sgl-project/rbg/pull/649" target="_blank" rel="noopener noreferrer">#649</a> — feat(monitoring): add Prometheus scrape config and Grafana dashboard</li>
+<li><a href="https://github.com/sgl-project/rbg/pull/645" target="_blank" rel="noopener noreferrer">#645</a> — fix(metrics): add RBAC for secure metrics authentication</li>
+<li><a href="https://github.com/sgl-project/rbg/pull/669" target="_blank" rel="noopener noreferrer">#669</a> — fix(monitoring): follow-ups from the #649 review of the Prometheus integration</li>
+<li><a href="https://github.com/sgl-project/rbg/pull/532" target="_blank" rel="noopener noreferrer">#532</a> — feat(port-allocator): expose host-network ports to the scheduler</li>
+<li><a href="https://github.com/sgl-project/rbg/pull/488" target="_blank" rel="noopener noreferrer">#488</a> — feat: enhance CustomizedAction execution reporting</li>
+<li><a href="https://github.com/sgl-project/rbg/pull/589" target="_blank" rel="noopener noreferrer">#589</a> — feat(deploy): add a PDB and node spreading for the controller manager</li>
+<li><a href="https://github.com/sgl-project/rbg/pull/681" target="_blank" rel="noopener noreferrer">#681</a> — examples: add GLM-5.2 and Kimi-K3 inference deployments</li>
+<li><a href="https://github.com/sgl-project/rbg/pull/682" target="_blank" rel="noopener noreferrer">#682</a> — examples: add GLM-5.3 PD disaggregated deployment on B300 (prefill PP4xTP2)</li>
+</ul>
+<p>贡献者：</p>
+<ul>
+<li><a href="https://github.com/diw-zw" target="_blank" rel="noopener noreferrer">@diw-zw</a></li>
+<li><a href="https://github.com/QIW9" target="_blank" rel="noopener noreferrer">@QIW9</a></li>
+<li><a href="https://github.com/Goguzgungor" target="_blank" rel="noopener noreferrer">@Goguzgungor</a></li>
+<li><a href="https://github.com/googs1025" target="_blank" rel="noopener noreferrer">@googs1025</a></li>
+<li><a href="https://github.com/sohom-cs" target="_blank" rel="noopener noreferrer">@sohom-cs</a></li>
+<li><a href="https://github.com/whybeyoung" target="_blank" rel="noopener noreferrer">@whybeyoung</a></li>
+</ul>
+<h2 class="anchor anchorWithStickyNavbar_LWe7" id="重大-bug-修复">重大 bug 修复<a href="https://rolebasedgroup.github.io/zh-CN/blog/2026/12/04/v0.9.0#%E9%87%8D%E5%A4%A7-bug-%E4%BF%AE%E5%A4%8D" class="hash-link" aria-label="重大 bug 修复的直接链接" title="重大 bug 修复的直接链接">​</a></h2>
+<h3 class="anchor anchorWithStickyNavbar_LWe7" id="statefulset-意外缩容与容量恢复失败">StatefulSet 意外缩容与容量恢复失败<a href="https://rolebasedgroup.github.io/zh-CN/blog/2026/12/04/v0.9.0#statefulset-%E6%84%8F%E5%A4%96%E7%BC%A9%E5%AE%B9%E4%B8%8E%E5%AE%B9%E9%87%8F%E6%81%A2%E5%A4%8D%E5%A4%B1%E8%B4%A5" class="hash-link" aria-label="StatefulSet 意外缩容与容量恢复失败的直接链接" title="StatefulSet 意外缩容与容量恢复失败的直接链接">​</a></h3>
+<p>修复旧 StatefulSet 后端在升级遇到读取错误时可能被误缩到零的问题，也修复实际副本不足时无法恢复容量的情况，避免这些异常持续影响服务可用性。</p>
+<p>相关 PR：</p>
+<ul>
+<li><a href="https://github.com/sgl-project/rbg/pull/540" target="_blank" rel="noopener noreferrer">#540</a> — fix(sts): preserve rollout errors to prevent scale-to-zero</li>
+<li><a href="https://github.com/sgl-project/rbg/pull/553" target="_blank" rel="noopener noreferrer">#553</a> — fix(sts): scale up before rolling when live replicas are low</li>
+</ul>
+<p>贡献者：</p>
+<ul>
+<li><a href="https://github.com/QIW9" target="_blank" rel="noopener noreferrer">@QIW9</a></li>
+</ul>
+<h3 class="anchor anchorWithStickyNavbar_LWe7" id="有状态升级卡住与回滚容量过早释放">有状态升级卡住与回滚容量过早释放<a href="https://rolebasedgroup.github.io/zh-CN/blog/2026/12/04/v0.9.0#%E6%9C%89%E7%8A%B6%E6%80%81%E5%8D%87%E7%BA%A7%E5%8D%A1%E4%BD%8F%E4%B8%8E%E5%9B%9E%E6%BB%9A%E5%AE%B9%E9%87%8F%E8%BF%87%E6%97%A9%E9%87%8A%E6%94%BE" class="hash-link" aria-label="有状态升级卡住与回滚容量过早释放的直接链接" title="有状态升级卡住与回滚容量过早释放的直接链接">​</a></h3>
+<p>修复异常实例导致有状态滚动升级停滞的问题，并保留跨控制器重启的回滚恢复状态，避免替代实例尚未就绪就释放临时容量。</p>
+<p>升级时须同步更新 RoleInstanceSet CRD，否则相关回滚替换会等待，详见下方 PR 的升级说明。</p>
+<p>相关 PR：</p>
+<ul>
+<li><a href="https://github.com/sgl-project/rbg/pull/470" target="_blank" rel="noopener noreferrer">#470</a> — fix: retry unhealthy update targets in Parallel rollouts</li>
+<li><a href="https://github.com/sgl-project/rbg/pull/484" target="_blank" rel="noopener noreferrer">#484</a> — fix: recover stateful rollout stalls</li>
+<li><a href="https://github.com/sgl-project/rbg/pull/508" target="_blank" rel="noopener noreferrer">#508</a> — fix: persist stateful rollback replacement state</li>
+</ul>
+<p>贡献者：</p>
+<ul>
+<li><a href="https://github.com/jiangLLM" target="_blank" rel="noopener noreferrer">@jiangLLM</a></li>
+<li><a href="https://github.com/diw-zw" target="_blank" rel="noopener noreferrer">@diw-zw</a></li>
+<li><a href="https://github.com/QIW9" target="_blank" rel="noopener noreferrer">@QIW9</a></li>
+</ul>
+<h3 class="anchor anchorWithStickyNavbar_LWe7" id="协同升级停滞与灰度范围偏差">协同升级停滞与灰度范围偏差<a href="https://rolebasedgroup.github.io/zh-CN/blog/2026/12/04/v0.9.0#%E5%8D%8F%E5%90%8C%E5%8D%87%E7%BA%A7%E5%81%9C%E6%BB%9E%E4%B8%8E%E7%81%B0%E5%BA%A6%E8%8C%83%E5%9B%B4%E5%81%8F%E5%B7%AE" class="hash-link" aria-label="协同升级停滞与灰度范围偏差的直接链接" title="协同升级停滞与灰度范围偏差的直接链接">​</a></h3>
+<p>修复角色依赖与协同升级互相等待的问题，同时修正百分比灰度范围及多策略可用性预算的计算，避免升级停滞或更新范围超出预期。</p>
+<p>相关 PR：</p>
+<ul>
+<li><a href="https://github.com/sgl-project/rbg/pull/638" target="_blank" rel="noopener noreferrer">#638</a> — fix(coordination): resolve rollout deadlock between role dependencies and maxSkew coordination</li>
+<li><a href="https://github.com/sgl-project/rbg/pull/675" target="_blank" rel="noopener noreferrer">#675</a> — fix(coordination): compare merged rolling update values by role replicas</li>
+<li><a href="https://github.com/sgl-project/rbg/pull/684" target="_blank" rel="noopener noreferrer">#684</a> — fix(roleinstanceset): round a stateful percentage partition up</li>
+</ul>
+<p>贡献者：</p>
+<ul>
+<li><a href="https://github.com/saitejagirada" target="_blank" rel="noopener noreferrer">@saitejagirada</a></li>
+<li><a href="https://github.com/dundysm" target="_blank" rel="noopener noreferrer">@dundysm</a></li>
+</ul>
+<h3 class="anchor anchorWithStickyNavbar_LWe7" id="独占拓扑下-pod-无法调度">独占拓扑下 Pod 无法调度<a href="https://rolebasedgroup.github.io/zh-CN/blog/2026/12/04/v0.9.0#%E7%8B%AC%E5%8D%A0%E6%8B%93%E6%89%91%E4%B8%8B-pod-%E6%97%A0%E6%B3%95%E8%B0%83%E5%BA%A6" class="hash-link" aria-label="独占拓扑下 Pod 无法调度的直接链接" title="独占拓扑下 Pod 无法调度的直接链接">​</a></h3>
+<p>修复启用独占拓扑后 Pod 可能一直等待调度的问题，使同组放置和跨组隔离按预期生效。</p>
+<p>已启用独占拓扑的工作负载在升级后可能触发 Pod 替换，请安排变更窗口，影响范围见下方 PR。</p>
+<p>相关 PR：</p>
+<ul>
+<li><a href="https://github.com/sgl-project/rbg/pull/588" target="_blank" rel="noopener noreferrer">#588</a> — fix: correct exclusive topology scheduling</li>
+</ul>
+<p>贡献者：</p>
+<ul>
+<li><a href="https://github.com/QIW9" target="_blank" rel="noopener noreferrer">@QIW9</a></li>
+</ul>
+<h3 class="anchor anchorWithStickyNavbar_LWe7" id="实例就绪误判">实例就绪误判<a href="https://rolebasedgroup.github.io/zh-CN/blog/2026/12/04/v0.9.0#%E5%AE%9E%E4%BE%8B%E5%B0%B1%E7%BB%AA%E8%AF%AF%E5%88%A4" class="hash-link" aria-label="实例就绪误判的直接链接" title="实例就绪误判的直接链接">​</a></h3>
+<p>修复 Pod 就绪状态短暂反复变化，以及新实例误用旧 Pod 状态被判为就绪的问题，让升级过程更准确地判断可用容量。</p>
+<p>相关 PR：</p>
+<ul>
+<li><a href="https://github.com/sgl-project/rbg/pull/461" target="_blank" rel="noopener noreferrer">#461</a> — fix: leave Pod Ready condition to kubelet; controller writes only readiness gates</li>
+<li><a href="https://github.com/sgl-project/rbg/pull/497" target="_blank" rel="noopener noreferrer">#497</a> — fix: require active owned Pods for RoleInstance readiness</li>
+</ul>
+<p>贡献者：</p>
+<ul>
+<li><a href="https://github.com/NoobDream2568" target="_blank" rel="noopener noreferrer">@NoobDream2568</a></li>
+<li><a href="https://github.com/riverzhang" target="_blank" rel="noopener noreferrer">@riverzhang</a></li>
+</ul>
+<h3 class="anchor anchorWithStickyNavbar_LWe7" id="有状态实例删除未等待摘流">有状态实例删除未等待摘流<a href="https://rolebasedgroup.github.io/zh-CN/blog/2026/12/04/v0.9.0#%E6%9C%89%E7%8A%B6%E6%80%81%E5%AE%9E%E4%BE%8B%E5%88%A0%E9%99%A4%E6%9C%AA%E7%AD%89%E5%BE%85%E6%91%98%E6%B5%81" class="hash-link" aria-label="有状态实例删除未等待摘流的直接链接" title="有状态实例删除未等待摘流的直接链接">​</a></h3>
+<p>修复有状态实例在重建升级或缩容时跳过删除前生命周期钩子的问题。配置了钩子的业务可以先完成摘流，再移除实例，摘流逻辑仍由业务负责。</p>
+<p>相关 PR：</p>
+<ul>
+<li><a href="https://github.com/sgl-project/rbg/pull/558" target="_blank" rel="noopener noreferrer">#558</a> — fix(stateful): honor pre-delete lifecycle hooks</li>
+</ul>
+<p>贡献者：</p>
+<ul>
+<li><a href="https://github.com/delavet" target="_blank" rel="noopener noreferrer">@delavet</a></li>
+</ul>
+<h3 class="anchor anchorWithStickyNavbar_LWe7" id="整组故障恢复意外停止">整组故障恢复意外停止<a href="https://rolebasedgroup.github.io/zh-CN/blog/2026/12/04/v0.9.0#%E6%95%B4%E7%BB%84%E6%95%85%E9%9A%9C%E6%81%A2%E5%A4%8D%E6%84%8F%E5%A4%96%E5%81%9C%E6%AD%A2" class="hash-link" aria-label="整组故障恢复意外停止的直接链接" title="整组故障恢复意外停止的直接链接">​</a></h3>
+<p>修复曾就绪的实例变为未就绪后，后续成员故障无法触发整组恢复的问题。启用创建后恢复的实例，也能在首次恢复尚未就绪时继续处理后续故障。</p>
+<p>相关 PR：</p>
+<ul>
+<li><a href="https://github.com/sgl-project/rbg/pull/559" target="_blank" rel="noopener noreferrer">#559</a> — fix(roleinstance): recover after member loss instead of disabling the policy</li>
+<li><a href="https://github.com/sgl-project/rbg/pull/573" target="_blank" rel="noopener noreferrer">#573</a> — fix(restart): release recreation guard when pre-restart Pods are gone (#563)</li>
+</ul>
+<p>贡献者：</p>
+<ul>
+<li><a href="https://github.com/panxiaoquan" target="_blank" rel="noopener noreferrer">@panxiaoquan</a></li>
+<li><a href="https://github.com/diw-zw" target="_blank" rel="noopener noreferrer">@diw-zw</a></li>
+</ul>
+<h3 class="anchor anchorWithStickyNavbar_LWe7" id="预热任务过早失败或误报完成">预热任务过早失败或误报完成<a href="https://rolebasedgroup.github.io/zh-CN/blog/2026/12/04/v0.9.0#%E9%A2%84%E7%83%AD%E4%BB%BB%E5%8A%A1%E8%BF%87%E6%97%A9%E5%A4%B1%E8%B4%A5%E6%88%96%E8%AF%AF%E6%8A%A5%E5%AE%8C%E6%88%90" class="hash-link" aria-label="预热任务过早失败或误报完成的直接链接" title="预热任务过早失败或误报完成的直接链接">​</a></h3>
+<p>目标服务尚未创建或 Pod 尚未完成调度时，预热任务现在会等待后继续，不再直接失败或在未执行预热时误报完成。</p>
+<p>全局超时从任务创建时计算，升级时已超时的运行中任务可能立即失败，详见下方 PR 的升级说明。</p>
+<p>相关 PR：</p>
+<ul>
+<li><a href="https://github.com/sgl-project/rbg/pull/478" target="_blank" rel="noopener noreferrer">#478</a> — fix: make warmup target waits recoverable and drop the CRD rule that freezes objects</li>
+</ul>
+<p>贡献者：</p>
+<ul>
+<li><a href="https://github.com/diw-zw" target="_blank" rel="noopener noreferrer">@diw-zw</a></li>
+</ul>]]></content:encoded>
+            <category>release</category>
+        </item>
+        <item>
+            <title><![CDATA[RBG v0.8.0 发布：节点预热、原地调度与更稳健的故障恢复]]></title>
+            <link>https://rolebasedgroup.github.io/zh-CN/blog/2026/08/31/v0.8.0</link>
+            <guid>https://rolebasedgroup.github.io/zh-CN/blog/2026/08/31/v0.8.0</guid>
+            <pubDate>Mon, 31 Aug 2026 00:00:00 GMT</pubDate>
+            <description><![CDATA[RBG v0.8.0 新增节点预热、原地调度和重启退避，减少推理服务重复准备资源的开销，并修复扩缩容、滚动更新和升级兼容性问题。]]></description>
+            <content:encoded><![CDATA[<h2 class="anchor anchorWithStickyNavbar_LWe7" id="版本总结">版本总结<a href="https://rolebasedgroup.github.io/zh-CN/blog/2026/08/31/v0.8.0#%E7%89%88%E6%9C%AC%E6%80%BB%E7%BB%93" class="hash-link" aria-label="版本总结的直接链接" title="版本总结的直接链接">​</a></h2>
+<p>v0.8.0 通过节点预热、原地调度和重启退避，减少推理服务启动与故障恢复中的重复开销，并修复扩缩容、滚动更新和升级兼容性问题。</p>
+<p>升级前须<a href="https://github.com/sgl-project/rbg/blob/v0.8.0/deploy/helm/rbgs/README.md#breaking-change-values-regrouped-in-chart-v080" target="_blank" rel="noopener noreferrer">迁移 Helm 自定义配置</a>，旧配置会被忽略；<a href="https://github.com/sgl-project/rbg/pull/437" target="_blank" rel="noopener noreferrer">CRD 升级工具</a>的 kubectl 已更新为 v1.37.0，旧集群需<a href="https://kubernetes.io/releases/version-skew-policy/#kubectl" target="_blank" rel="noopener noreferrer">核对版本兼容性</a>。服务发现及 alpha 升级提醒见下文。</p>
+<ul>
+<li><a href="https://github.com/sgl-project/rbg/releases/tag/v0.8.0" target="_blank" rel="noopener noreferrer">Release 详情</a></li>
+<li><a href="https://github.com/sgl-project/rbg/compare/v0.7.0...v0.8.0" target="_blank" rel="noopener noreferrer">相较上一正式版本的完整变更</a></li>
+</ul>
+<h2 class="anchor anchorWithStickyNavbar_LWe7" id="新特性">新特性<a href="https://rolebasedgroup.github.io/zh-CN/blog/2026/08/31/v0.8.0#%E6%96%B0%E7%89%B9%E6%80%A7" class="hash-link" aria-label="新特性的直接链接" title="新特性的直接链接">​</a></h2>
+<h3 class="anchor anchorWithStickyNavbar_LWe7" id="节点预热提前准备镜像与运行环境">节点预热：提前准备镜像与运行环境<a href="https://rolebasedgroup.github.io/zh-CN/blog/2026/08/31/v0.8.0#%E8%8A%82%E7%82%B9%E9%A2%84%E7%83%AD%E6%8F%90%E5%89%8D%E5%87%86%E5%A4%87%E9%95%9C%E5%83%8F%E4%B8%8E%E8%BF%90%E8%A1%8C%E7%8E%AF%E5%A2%83" class="hash-link" aria-label="节点预热：提�前准备镜像与运行环境的直接链接" title="节点预热：提前准备镜像与运行环境的直接链接">​</a></h3>
+<p>新增 RoleBasedGroupWarmup，可在指定节点或已有 RBG 所在节点预拉取镜像、执行自定义预热任务，为后续部署或升级准备资源。任务支持并发控制、失败重试和超时限制，便于批量管理预热过程。</p>
+<p>相关 PR：</p>
+<ul>
+<li><a href="https://github.com/sgl-project/rbg/pull/335" target="_blank" rel="noopener noreferrer">#335</a> — feat: support RoleBasedGroup Warmup (phase 1)</li>
+<li><a href="https://github.com/sgl-project/rbg/pull/379" target="_blank" rel="noopener noreferrer">#379</a> — feat: refactor and implement warmup</li>
+</ul>
+<p>贡献者：</p>
+<ul>
+<li><a href="https://github.com/TrafalgarZZZ" target="_blank" rel="noopener noreferrer">@TrafalgarZZZ</a></li>
+<li><a href="https://github.com/NoobDream2568" target="_blank" rel="noopener noreferrer">@NoobDream2568</a></li>
+</ul>
+<h3 class="anchor anchorWithStickyNavbar_LWe7" id="原地调度让重建的-pod-复用节点缓存">原地调度：让重建的 Pod 复用节点缓存<a href="https://rolebasedgroup.github.io/zh-CN/blog/2026/08/31/v0.8.0#%E5%8E%9F%E5%9C%B0%E8%B0%83%E5%BA%A6%E8%AE%A9%E9%87%8D%E5%BB%BA%E7%9A%84-pod-%E5%A4%8D%E7%94%A8%E8%8A%82%E7%82%B9%E7%BC%93%E5%AD%98" class="hash-link" aria-label="原地调度：让重建的 Pod 复用节点缓存的直接链接" title="原地调度：让重建的 Pod 复用节点缓存的直接链接">​</a></h3>
+<p>启用原地调度后，重建的 Pod 可优先回到同一工作负载运行过的节点，复用已有镜像和模型缓存，减少重复准备资源的开销。</p>
+<p>若选择强制回到历史节点，节点不可用时可能无法完成调度，使用前请了解<a href="https://github.com/sgl-project/rbg/blob/v0.8.0/doc/best-practice/zh/04-configuring-inplace-update-and-scheduling-policies.md" target="_blank" rel="noopener noreferrer">适用条件与限制</a>。</p>
+<p>相关 PR：</p>
+<ul>
+<li><a href="https://github.com/sgl-project/rbg/pull/368" target="_blank" rel="noopener noreferrer">#368</a> — feat(rbg): support inplace scheduling</li>
+</ul>
+<p>贡献者：</p>
+<ul>
+<li><a href="https://github.com/NoobDream2568" target="_blank" rel="noopener noreferrer">@NoobDream2568</a></li>
+</ul>
+<h3 class="anchor anchorWithStickyNavbar_LWe7" id="重启退避减少连续故障引发的反复重建">重启退避：减少连续故障引发的反复重建<a href="https://rolebasedgroup.github.io/zh-CN/blog/2026/08/31/v0.8.0#%E9%87%8D%E5%90%AF%E9%80%80%E9%81%BF%E5%87%8F%E5%B0%91%E8%BF%9E%E7%BB%AD%E6%95%85%E9%9A%9C%E5%BC%95%E5%8F%91%E7%9A%84%E5%8F%8D%E5%A4%8D%E9%87%8D%E5%BB%BA" class="hash-link" aria-label="重启退避：减少连续故障引发的反复重建的直接链接" title="重启退避：减少连续故障引发的反复重建的直接链接">​</a></h3>
+<p>对启用故障联动重建的角色实例，连续故障后的重建会逐步延后，避免短时间内反复重建整组 Pod。首次故障仍立即处理，后续重试间隔可按业务需要调整。</p>
+<p>已有工作负载使用该重启策略时，也会默认启用退避；如需保持每次立即重建，可按<a href="https://github.com/sgl-project/rbg/blob/v0.8.0/doc/features/failure-handling.md#disabling-backoff" target="_blank" rel="noopener noreferrer">故障处理文档</a>关闭。</p>
+<p>相关 PR：</p>
+<ul>
+<li><a href="https://github.com/sgl-project/rbg/pull/394" target="_blank" rel="noopener noreferrer">#394</a> — feat: add exponential backoff for restart policy</li>
+<li><a href="https://github.com/sgl-project/rbg/pull/409" target="_blank" rel="noopener noreferrer">#409</a> — feat: add exponential backoff for restart policy with API and docs improvements</li>
+</ul>
+<p>贡献者：</p>
+<ul>
+<li><a href="https://github.com/Syspretor" target="_blank" rel="noopener noreferrer">@Syspretor</a></li>
+<li><a href="https://github.com/diw-zw" target="_blank" rel="noopener noreferrer">@diw-zw</a></li>
+</ul>
+<h3 class="anchor anchorWithStickyNavbar_LWe7" id="其他功能增强">其他功能增强<a href="https://rolebasedgroup.github.io/zh-CN/blog/2026/08/31/v0.8.0#%E5%85%B6%E4%BB%96%E5%8A%9F%E8%83%BD%E5%A2%9E%E5%BC%BA" class="hash-link" aria-label="其他功能增强的直接链接" title="其他功能增强的直接链接">​</a></h3>
+<ul>
+<li><strong>更早发现配置错误</strong>：提交时即可拦截不合法的 RBG 名称、重复组件名及与 ScalingAdapter 不一致的手工副本修改，已有重名组件需在更新前修正。</li>
+<li><strong>按需收紧控制器权限</strong>：新安装可禁用旧工作负载类型并移除相应权限，已有安装应保留默认兼容设置，详见<a href="https://github.com/sgl-project/rbg/blob/v0.8.0/deploy/helm/rbgs/README.md#deprecated-workload-types" target="_blank" rel="noopener noreferrer">使用限制</a>。</li>
+<li><strong>更清晰的审计信息</strong>：各控制器的 API 请求带有独立标识，方便在 Kubernetes 审计日志中追踪请求来源。</li>
+<li><strong>Model Express 集成示例</strong>：Dynamo SGLang 示例补充模型分发服务的接入说明，方便在 RBG 部署中配置模型分发加速。</li>
+</ul>
+<p>相关 PR：</p>
+<ul>
+<li><a href="https://github.com/sgl-project/rbg/pull/395" target="_blank" rel="noopener noreferrer">#395</a> — feat: add admission webhook for rbg</li>
+<li><a href="https://github.com/sgl-project/rbg/pull/435" target="_blank" rel="noopener noreferrer">#435</a> — fix: reject duplicate roleinstance component names</li>
+<li><a href="https://github.com/sgl-project/rbg/pull/416" target="_blank" rel="noopener noreferrer">#416</a> — feat: restrict v1alpha1 API compatibility RBAC via Helm toggle</li>
+<li><a href="https://github.com/sgl-project/rbg/pull/364" target="_blank" rel="noopener noreferrer">#364</a> — feat: add ua for every controller</li>
+<li><a href="https://github.com/sgl-project/rbg/pull/356" target="_blank" rel="noopener noreferrer">#356</a> — docs: add Model Express integration to Dynamo SGLang examples</li>
+</ul>
+<p>贡献者：</p>
+<ul>
+<li><a href="https://github.com/NoobDream2568" target="_blank" rel="noopener noreferrer">@NoobDream2568</a></li>
+<li><a href="https://github.com/googs1025" target="_blank" rel="noopener noreferrer">@googs1025</a></li>
+<li><a href="https://github.com/diw-zw" target="_blank" rel="noopener noreferrer">@diw-zw</a></li>
+<li><a href="https://github.com/vie-serendipity" target="_blank" rel="noopener noreferrer">@vie-serendipity</a></li>
+<li><a href="https://github.com/Syspretor" target="_blank" rel="noopener noreferrer">@Syspretor</a></li>
+</ul>
+<h2 class="anchor anchorWithStickyNavbar_LWe7" id="重大-bug-修复">重大 bug 修复<a href="https://rolebasedgroup.github.io/zh-CN/blog/2026/08/31/v0.8.0#%E9%87%8D%E5%A4%A7-bug-%E4%BF%AE%E5%A4%8D" class="hash-link" aria-label="重大 bug 修复的直接链接" title="重大 bug 修复的直接链接">​</a></h2>
+<h3 class="anchor anchorWithStickyNavbar_LWe7" id="保持-v070-存量对象可读取">保持 v0.7.0 存量对象可读取<a href="https://rolebasedgroup.github.io/zh-CN/blog/2026/08/31/v0.8.0#%E4%BF%9D%E6%8C%81-v070-%E5%AD%98%E9%87%8F%E5%AF%B9%E8%B1%A1%E5%8F%AF%E8%AF%BB%E5%8F%96" class="hash-link" aria-label="保持 v0.7.0 存量对象可读取的直接链接" title="保持 v0.7.0 存量对象可读取的直接链接">​</a></h3>
+<p>修复重启策略格式变化导致旧对象无法读取、控制器无法正常同步的问题。从 v0.7.0 升级无需改写已有重启策略。</p>
+<p>曾部署 v0.8.0-alpha.3 或 alpha.4 的用户，须按<a href="https://github.com/sgl-project/rbg/blob/v0.8.0/doc/features/failure-handling.md#upgrading" target="_blank" rel="noopener noreferrer">升级说明</a>删除并重建受影响的 RBG 及关联资源，需安排可接受工作负载重建的维护窗口。</p>
+<p>相关 PR：</p>
+<ul>
+<li><a href="https://github.com/sgl-project/rbg/pull/424" target="_blank" rel="noopener noreferrer">#424</a> — fix: restore restartPolicy as a string to keep v0.7.0 objects decodable</li>
+</ul>
+<p>贡献者：</p>
+<ul>
+<li><a href="https://github.com/diw-zw" target="_blank" rel="noopener noreferrer">@diw-zw</a></li>
+</ul>
+<h3 class="anchor anchorWithStickyNavbar_LWe7" id="避免配置未变却触发滚动更新">避免配置未变却触发滚动更新<a href="https://rolebasedgroup.github.io/zh-CN/blog/2026/08/31/v0.8.0#%E9%81%BF%E5%85%8D%E9%85%8D%E7%BD%AE%E6%9C%AA%E5%8F%98%E5%8D%B4%E8%A7%A6%E5%8F%91%E6%BB%9A%E5%8A%A8%E6%9B%B4%E6%96%B0" class="hash-link" aria-label="避免配置未变却触发滚动更新的直接链接" title="避免配置未变却触发滚动更新的直接链接">​</a></h3>
+<p>修复控制器升级后，业务配置没有变化却触发滚动更新的问题，减少不必要的 Pod 重建与模型重新加载。</p>
+<p>相关 PR：</p>
+<ul>
+<li><a href="https://github.com/sgl-project/rbg/pull/433" target="_blank" rel="noopener noreferrer">#433</a> — fix: add semantic revision equality check to prevent spurious rollouts</li>
+<li><a href="https://github.com/sgl-project/rbg/pull/439" target="_blank" rel="noopener noreferrer">#439</a> — Fix/upgrade spurious rollout and identity labels</li>
+</ul>
+<p>贡献者：</p>
+<ul>
+<li><a href="https://github.com/diw-zw" target="_blank" rel="noopener noreferrer">@diw-zw</a></li>
+</ul>
+<h3 class="anchor anchorWithStickyNavbar_LWe7" id="防止配置更新引发意外缩容">防止配置更新引发意外缩容<a href="https://rolebasedgroup.github.io/zh-CN/blog/2026/08/31/v0.8.0#%E9%98%B2%E6%AD%A2%E9%85%8D%E7%BD%AE%E6%9B%B4%E6%96%B0%E5%BC%95%E5%8F%91%E6%84%8F%E5%A4%96%E7%BC%A9%E5%AE%B9" class="hash-link" aria-label="防止配置更新引发意外缩容的直接链接" title="防止配置更新引发意外缩容的直接链接">​</a></h3>
+<p>角色副本数由已绑定的 ScalingAdapter 管理时，Helm 升级或外部配置更新曾可能让副本数意外回落。本版保持实际工作负载与扩缩容目标一致，避免因此引发 Pod 缩减。</p>
+<p>相关 PR：</p>
+<ul>
+<li><a href="https://github.com/sgl-project/rbg/pull/306" target="_blank" rel="noopener noreferrer">#306</a> — fix(rbg-controller): override role.Replicas from bound RBGSA</li>
+</ul>
+<p>贡献者：</p>
+<ul>
+<li><a href="https://github.com/sebest" target="_blank" rel="noopener noreferrer">@sebest</a></li>
+</ul>
+<h3 class="anchor anchorWithStickyNavbar_LWe7" id="修复单副本角色协同更新停滞">修复单副本角色协同更新停滞<a href="https://rolebasedgroup.github.io/zh-CN/blog/2026/08/31/v0.8.0#%E4%BF%AE%E5%A4%8D%E5%8D%95%E5%89%AF%E6%9C%AC%E8%A7%92%E8%89%B2%E5%8D%8F%E5%90%8C%E6%9B%B4%E6%96%B0%E5%81%9C%E6%BB%9E" class="hash-link" aria-label="修复单副本角色协同更新停滞的直接链接" title="修复单副本角色协同更新停滞的直接链接">​</a></h3>
+<p>修复单副本角色在均未就绪时，受协同滚动更新进度约束而无法开始更新的问题，让这类部署能够继续推进版本变更。</p>
+<p>相关 PR：</p>
+<ul>
+<li><a href="https://github.com/sgl-project/rbg/pull/308" target="_blank" rel="noopener noreferrer">#308</a> — fix: coordinatedPolicy rollingUpdate maxSkew stall RoleInstanceSet</li>
+</ul>
+<p>贡献者：</p>
+<ul>
+<li><a href="https://github.com/JasonHe-WQ" target="_blank" rel="noopener noreferrer">@JasonHe-WQ</a></li>
+</ul>
+<h3 class="anchor anchorWithStickyNavbar_LWe7" id="修复小副本数更新与缩容到零被拦截">修复小副本数更新与缩容到零被拦截<a href="https://rolebasedgroup.github.io/zh-CN/blog/2026/08/31/v0.8.0#%E4%BF%AE%E5%A4%8D%E5%B0%8F%E5%89%AF%E6%9C%AC%E6%95%B0%E6%9B%B4%E6%96%B0%E4%B8%8E%E7%BC%A9%E5%AE%B9%E5%88%B0%E9%9B%B6%E8%A2%AB%E6%8B%A6%E6%88%AA" class="hash-link" aria-label="修复小副本数更新与缩容到零被拦截的直接链接" title="修复小副本数更新与缩容到零被拦截的直接链接">​</a></h3>
+<p>修正百分比更新策略在小副本数场景下的校验，避免合法的滚动更新被拒绝；同时修复使用百分比不可用额度时，角色无法缩容到零的问题。</p>
+<p>相关 PR：</p>
+<ul>
+<li><a href="https://github.com/sgl-project/rbg/pull/382" target="_blank" rel="noopener noreferrer">#382</a> — feat: compute maxUnavailable correctly when validating rollout strategy</li>
+<li><a href="https://github.com/sgl-project/rbg/pull/431" target="_blank" rel="noopener noreferrer">#431</a> — fix: validate rolling strategy only when replicas gt 0</li>
+</ul>
+<p>贡献者：</p>
+<ul>
+<li><a href="https://github.com/vie-serendipity" target="_blank" rel="noopener noreferrer">@vie-serendipity</a></li>
+</ul>
+<h3 class="anchor anchorWithStickyNavbar_LWe7" id="让更新方式与宽限期按配置生效">让更新方式与宽限期按配置生效<a href="https://rolebasedgroup.github.io/zh-CN/blog/2026/08/31/v0.8.0#%E8%AE%A9%E6%9B%B4%E6%96%B0%E6%96%B9%E5%BC%8F%E4%B8%8E%E5%AE%BD%E9%99%90%E6%9C%9F%E6%8C%89%E9%85%8D%E7%BD%AE%E7%94%9F%E6%95%88" class="hash-link" aria-label="让更新方式与宽限期按配置生效的直接链接" title="让更新方式与宽限期按配置生效的直接链接">​</a></h3>
+<p>修复原地更新宽限期未生效、部分更新路径未遵循指定策略的问题，让工作负载按配置选择原地更新或重建，并在原地更新前保留设定的等待时间。</p>
+<p>相关 PR：</p>
+<ul>
+<li><a href="https://github.com/sgl-project/rbg/pull/393" target="_blank" rel="noopener noreferrer">#393</a> — fix: handle GracePeriodSeconds not correctly working and respect UpdateStrategy.Type</li>
+</ul>
+<p>贡献者：</p>
+<ul>
+<li><a href="https://github.com/NoobDream2568" target="_blank" rel="noopener noreferrer">@NoobDream2568</a></li>
+</ul>
+<h3 class="anchor anchorWithStickyNavbar_LWe7" id="补齐-worker-pod-的-dns-身份">补齐 worker Pod 的 DNS 身份<a href="https://rolebasedgroup.github.io/zh-CN/blog/2026/08/31/v0.8.0#%E8%A1%A5%E9%BD%90-worker-pod-%E7%9A%84-dns-%E8%BA%AB%E4%BB%BD" class="hash-link" aria-label="补齐 worker Pod 的 DNS 身份的直接链接" title="补齐 worker Pod 的 DNS 身份的直接链接">​</a></h3>
+<p>修复 RoleInstanceSet 的 leader-worker 角色在共享 Service 选择全部 Pod 时，worker 缺少独立 DNS 名称的问题，让依赖 Pod 域名的组件能够发现 worker。</p>
+<p>升级提醒：未指定选择范围时，现在默认仅暴露 leader；依赖 worker 服务发现的用户须显式选择 <code>All</code>。已有显式 <code>All</code> 配置也会因本次修复触发 worker 重建，请按<a href="https://github.com/sgl-project/rbg/blob/v0.8.0/keps/260-leaderonly-service/README.md#upgrade-considerations" target="_blank" rel="noopener noreferrer">升级说明</a>安排变更窗口。</p>
+<p>相关 PR：</p>
+<ul>
+<li><a href="https://github.com/sgl-project/rbg/pull/418" target="_blank" rel="noopener noreferrer">#418</a> — fix: worker pods get no DNS identity under sharedServiceSelection=All</li>
+</ul>
+<p>贡献者：</p>
+<ul>
+<li><a href="https://github.com/diw-zw" target="_blank" rel="noopener noreferrer">@diw-zw</a></li>
+</ul>]]></content:encoded>
+            <category>release</category>
+        </item>
+        <item>
+            <title><![CDATA[RBG v0.7.0-alpha.2 发布]]></title>
+            <link>https://rolebasedgroup.github.io/zh-CN/blog/2026/04/01/v0.7.0-alpha.2</link>
+            <guid>https://rolebasedgroup.github.io/zh-CN/blog/2026/04/01/v0.7.0-alpha.2</guid>
+            <pubDate>Wed, 01 Apr 2026 00:00:00 GMT</pubDate>
+            <description><![CDATA[我们很高兴地宣布 RBG v0.7.0-alpha.2 发布！]]></description>
+            <content:encoded><![CDATA[<p>我们很高兴地宣布 RBG v0.7.0-alpha.2 发布！</p>
+<h2 class="anchor anchorWithStickyNavbar_LWe7" id="更新内容">更新内容<a href="https://rolebasedgroup.github.io/zh-CN/blog/2026/04/01/v0.7.0-alpha.2#%E6%9B%B4%E6%96%B0%E5%86%85%E5%AE%B9" class="hash-link" aria-label="更新内容的直接链接" title="更新内容的直接链接">​</a></h2>
+<p>该 alpha 版本包含多项改进与新特性。更多细节请查看<a href="https://github.com/sgl-project/rbg/releases/tag/v0.7.0-alpha.2" target="_blank" rel="noopener noreferrer">发布说明</a>。</p>
+<h2 class="anchor anchorWithStickyNavbar_LWe7" id="快速上手">快速上手<a href="https://rolebasedgroup.github.io/zh-CN/blog/2026/04/01/v0.7.0-alpha.2#%E5%BF%AB%E9%80%9F%E4%B8%8A%E6%89%8B" class="hash-link" aria-label="快速上手的直接链接" title="快速上手的直接链接">​</a></h2>
+<p>安装最新版本：</p>
+<div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#393A34;--prism-background-color:#f6f8fa"><div class="codeBlockContent_biex"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#393A34;background-color:#f6f8fa"><code class="codeBlockLines_e6Vv"><span class="token-line" style="color:#393A34"><span class="token plain">kubectl apply --server-side </span><span class="token parameter variable" style="color:#36acaa">-f</span><span class="token plain"> https://github.com/sgl-project/rbg/releases/download/v0.7.0-alpha.2/manifests.yaml</span><br></span></code></pre><div class="buttonGroup__atx"><button type="button" aria-label="复制代码到剪贴板" title="复制" class="clean-btn"><span class="copyButtonIcons_eSgA" aria-hidden="true"><svg viewBox="0 0 24 24" class="copyButtonIcon_y97N"><path fill="currentColor" d="M19,21H8V7H19M19,5H8A2,2 0 0,0 6,7V21A2,2 0 0,0 8,23H19A2,2 0 0,0 21,21V7A2,2 0 0,0 19,5M16,1H4A2,2 0 0,0 2,3V17H4V3H16V1Z"></path></svg><svg viewBox="0 0 24 24" class="copyButtonSuccessIcon_LjdS"><path fill="currentColor" d="M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z"></path></svg></span></button></div></div></div>
+<h2 class="anchor anchorWithStickyNavbar_LWe7" id="反馈">反馈<a href="https://rolebasedgroup.github.io/zh-CN/blog/2026/04/01/v0.7.0-alpha.2#%E5%8F%8D%E9%A6%88" class="hash-link" aria-label="反馈的直接链接" title="反馈的直接链接">​</a></h2>
+<p>欢迎反馈使用问题！请在 <a href="https://github.com/sgl-project/rbg/issues" target="_blank" rel="noopener noreferrer">GitHub</a> 上提交 Issue。</p>]]></content:encoded>
+            <category>release</category>
+            <category>alpha</category>
+        </item>
+        <item>
+            <title><![CDATA[RBG v0.4.0 发布]]></title>
+            <link>https://rolebasedgroup.github.io/zh-CN/blog/2025/09/23/v0.4.0</link>
+            <guid>https://rolebasedgroup.github.io/zh-CN/blog/2025/09/23/v0.4.0</guid>
+            <pubDate>Tue, 23 Sep 2025 00:00:00 GMT</pubDate>
+            <description><![CDATA[我们很高兴地宣布 RBG v0.4.0 正式发布！]]></description>
+            <content:encoded><![CDATA[<p>我们很高兴地宣布 RBG v0.4.0 正式发布！</p>
+<h2 class="anchor anchorWithStickyNavbar_LWe7" id="核心特性">核心特性<a href="https://rolebasedgroup.github.io/zh-CN/blog/2025/09/23/v0.4.0#%E6%A0%B8%E5%BF%83%E7%89%B9%E6%80%A7" class="hash-link" aria-label="核心特性的直接链接" title="核心特性的直接链接">​</a></h2>
+<p>本版本包含：</p>
+<ul>
+<li>改进的多角色协同能力</li>
+<li>增强的自动伸缩支持</li>
+<li>更完善的故障处理机制</li>
+</ul>
+<p>完整细节请查看<a href="https://github.com/sgl-project/rbg/releases/tag/v0.4.0" target="_blank" rel="noopener noreferrer">发布说明</a>。</p>
+<h2 class="anchor anchorWithStickyNavbar_LWe7" id="版本兼容性">版本兼容性<a href="https://rolebasedgroup.github.io/zh-CN/blog/2025/09/23/v0.4.0#%E7%89%88%E6%9C%AC%E5%85%BC%E5%AE%B9%E6%80%A7" class="hash-link" aria-label="版本兼容性的直接链接" title="版本兼容性的直接链接">​</a></h2>
+<table><thead><tr><th style="text-align:center">RBG 版本</th><th style="text-align:center">Kubernetes 版本</th><th style="text-align:center">LeaderWorkerSet 版本</th></tr></thead><tbody><tr><td style="text-align:center">v0.4.0</td><td style="text-align:center">&gt;=v1.28.x</td><td style="text-align:center">&gt;=v0.7.0</td></tr></tbody></table>]]></content:encoded>
+            <category>release</category>
+        </item>
+        <item>
+            <title><![CDATA[RoleBasedGroup 正式发布]]></title>
+            <link>https://rolebasedgroup.github.io/zh-CN/blog/2025/08/28/introducing-rbg</link>
+            <guid>https://rolebasedgroup.github.io/zh-CN/blog/2025/08/28/introducing-rbg</guid>
+            <pubDate>Thu, 28 Aug 2025 00:00:00 GMT</pubDate>
+            <description><![CDATA[RoleBasedGroup (RBG) 是一个用于编排分布式、有状态 AI 推理工作负载的 Kubernetes API。]]></description>
+            <content:encoded><![CDATA[<p>RoleBasedGroup (RBG) 是一个用于编排分布式、有状态 AI 推理工作负载的 Kubernetes API。</p>
+<h2 class="anchor anchorWithStickyNavbar_LWe7" id="为什么需要-rbg">为什么需要 RBG？<a href="https://rolebasedgroup.github.io/zh-CN/blog/2025/08/28/introducing-rbg#%E4%B8%BA%E4%BB%80%E4%B9%88%E9%9C%80%E8%A6%81-rbg" class="hash-link" aria-label="为什么需要 RBG？的直接链接" title="为什么需要 RBG？的直接链接">​</a></h2>
+<p>传统 Kubernetes 原语并不适合具有以下特点的 LLM 推理服务：</p>
+<ul>
+<li>以多角色拓扑运行（网关/路由/Prefill/Decode）</li>
+<li>对 GPU 与网络拓扑高度敏感</li>
+<li>需要跨角色的原子操作</li>
+</ul>
+<p>RBG 将推理服务视为一个<strong>基于角色的组</strong>，作为一个协同整体进行管理。</p>
+<h2 class="anchor anchorWithStickyNavbar_LWe7" id="scope-能力框架">SCOPE 能力框架<a href="https://rolebasedgroup.github.io/zh-CN/blog/2025/08/28/introducing-rbg#scope-%E8%83%BD%E5%8A%9B%E6%A1%86%E6%9E%B6" class="hash-link" aria-label="SCOPE 能力框架的直接链接" title="SCOPE 能力框架的直接链接">​</a></h2>
+<p>RBG 提供五项核心能力：</p>
+<ul>
+<li><strong>Stable（稳定）</strong> - 拓扑感知的确定性操作</li>
+<li><strong>Coordination（协同）</strong> - 跨角色策略引擎</li>
+<li><strong>Orchestration（编排）</strong> - 角色依赖与启动顺序</li>
+<li><strong>Performance（性能）</strong> - 拓扑感知放置</li>
+<li><strong>Extensible（可扩展）</strong> - 面向未来的部署抽象</li>
+</ul>
+<h2 class="anchor anchorWithStickyNavbar_LWe7" id="快速上手">快速上手<a href="https://rolebasedgroup.github.io/zh-CN/blog/2025/08/28/introducing-rbg#%E5%BF%AB%E9%80%9F%E4%B8%8A%E6%89%8B" class="hash-link" aria-label="快速上手的直接链接" title="快速上手的直接链接">​</a></h2>
+<p>请查看<a href="https://rolebasedgroup.github.io/zh-CN/docs/quick_start">快速开始指南</a>，开始使用 RBG 部署 LLM 推理服务。</p>]]></content:encoded>
+            <category>announcement</category>
+        </item>
+    </channel>
+</rss>
