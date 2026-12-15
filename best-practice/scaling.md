@@ -4,11 +4,11 @@ title: "Manual and Automatic Scaling"
 
 import BestPracticeDiagram from '@site/src/components/BestPracticeDiagram';
 
-## Decide capacity per role
+## Introduction
 
-Scaling Prefill from two to six and Decode from one to three expresses two role-specific capacity decisions. Each `replicas` increment adds a complete instance with unchanged internal Pod composition. Budget devices, CPU, and memory per instance, plus rollout and recovery headroom.
+Before automating anything, decide what each role needs. Scaling Prefill from two to six and Decode from one to three expresses two independent capacity decisions, because the two stages consume resources differently. Each `replicas` increment adds a complete instance with unchanged internal Pod composition, so budget devices, CPU, and memory per instance, plus rollout and recovery headroom.
 
-Set role targets to six and three; a same-name `CoordinatedPolicy` controls scale-out progress as described in [coordination](./coordination.md). `maxSkew` compares each role's relative progress toward its target. Discrete replicas cannot maintain an exact 2:1 ratio at every instant. This scale-out policy does not constrain scale-down; plan drain and remaining capacity separately.
+Set the role targets to six and three, and use a same-name `CoordinatedPolicy` to control scale-out progress as described in [coordination](./coordination.md). `maxSkew` compares each role's relative progress toward its own target; because replicas are discrete, the deployment cannot maintain an exact 2:1 ratio at every instant. Also remember that this policy constrains scale-out only. Scale-down still needs its own drain and remaining-capacity plan.
 
 <BestPracticeDiagram kind="scaling" />
 
@@ -24,13 +24,13 @@ scalingAdapter:
   enable: true
 ```
 
-The controller creates `RoleBasedGroupScalingAdapter` named `<rbg-name>-<role-name>`. HPA (Horizontal Pod Autoscaler) writes desired role replicas through its scale subresource. The Adapter is an interface, not a capacity decision-maker.
+The controller creates a `RoleBasedGroupScalingAdapter` named `<rbg-name>-<role-name>`. HPA (Horizontal Pod Autoscaler) writes the desired role replica count through its scale subresource. The Adapter is only an interface: it exposes the role to autoscaling systems, but does not decide what the target should be.
 
-Use one automatic replica decision source per role. Avoid declarative manifests continually overwriting `replicas`, multiple HPA/KEDA writers, or simultaneous Planner control. Define field ownership in GitOps.
+This is why one role should have at most one automatic replica decision source. Avoid declarative manifests continually overwriting `replicas`, multiple HPA or KEDA writers, or simultaneous Planner control. Define field ownership explicitly in GitOps.
 
 ## KEDA driven by running Decode requests
 
-KEDA (Kubernetes Event-driven Autoscaling) queries Prometheus and creates HPA. This complete ScaledObject structure requires KEDA, Prometheus, and the enabled `pd-inference` Decode Adapter. Replace the Prometheus address and query labels; place it in the workload namespace:
+KEDA (Kubernetes Event-driven Autoscaling) turns a metric into an HPA. It queries Prometheus and creates the HPA that ultimately writes to the Adapter. This complete ScaledObject structure requires KEDA, Prometheus, and the enabled `pd-inference` Decode Adapter. Replace the Prometheus address and query labels, and place it in the workload namespace:
 
 ```yaml
 apiVersion: keda.sh/v1alpha1
@@ -60,13 +60,13 @@ spec:
         ignoreNullValues: "false"
 ```
 
-The query returns total running Decode requests. `AverageValue` and threshold eight target an average of eight requests per instance, an illustrative value to determine from actual throughput and latency. Scraping must map namespace, RBG, and role into those labels. Verify the query returns one scalar or one result.
+The query returns the total number of running Decode requests. With `AverageValue` and threshold eight, the target is an average of eight requests per instance. That number is illustrative; derive your own threshold from throughput and latency tests. Scraping must map namespace, RBG, and role into those labels, and the query must return one scalar or one result.
 
-The 15-second polling interval and 300-second scale-down window are examples. Stabilization reduces replica oscillation but does not replace drain. Missing metrics differ from zero load; do not treat collection failure as permission to scale down. Bounds must satisfy Gang minimums, device availability, model loading time, and latency requirements.
+The 15-second polling interval and 300-second scale-down window are also examples. Stabilization reduces replica oscillation but does not replace draining instances before removal. Missing metrics are not the same as zero load, so do not treat a collection failure as permission to scale down. Bounds must satisfy Gang minimums, device availability, model loading time, and latency requirements.
 
 ## Evaluate latency targets with rbg-planner
 
-rbg-planner is a separate capacity-planning extension, not a bundled RBG controller. It estimates Prefill and Decode replicas from engine metrics and performance data. Install its CRDs and controller first. This AutoScaler excerpt omits version-specific profiling and prediction settings that must be supplied:
+Request-count thresholds answer "how much work is in flight", not "what latency users experience". rbg-planner addresses the second question. It is a separate capacity-planning extension, not a bundled RBG controller, and estimates Prefill and Decode replicas from engine metrics and performance data. Install its CRDs and controller first. This AutoScaler excerpt omits version-specific profiling and prediction settings that must be supplied:
 
 ```yaml
 apiVersion: inference-extension.rolebasedgroup.io/v1alpha1
@@ -90,9 +90,9 @@ spec:
         endpoint: http://prometheus.monitoring.svc:9090
 ```
 
-AutoScaler uses the target RBG's name and namespace. Replace the model name and provide matching performance data. The 500-millisecond Time To First Token (TTFT) and 50-millisecond Inter-Token Latency (ITL) are illustrative targets. Plan Prefill and Decode replica bounds separately; they need not match.
+AutoScaler uses the target RBG's name and namespace. Replace the model name and provide matching performance data. The 500-millisecond Time To First Token (TTFT) and 50-millisecond Inter-Token Latency (ITL) are illustrative targets. Plan Prefill and Decode replica bounds separately; they do not need to match.
 
-Start with `dryRun: true` and compare recommendations with actual request lengths, load, errors, and latency. Before enabling writes, remove competing replica controllers and review drain, coordination, and scheduling minimums.
+Start with `dryRun: true` and compare its recommendations with actual request lengths, load, errors, and latency before trusting it. Before enabling writes, remove competing replica controllers and review drain, coordination, and scheduling minimums.
 
 ## Validate the full control chain
 
@@ -104,6 +104,6 @@ kubectl get rbg pd-inference -o yaml
 kubectl get roleinstance -l rbg.workloads.x-k8s.io/group-name=pd-inference
 ```
 
-Check metric collection, computed targets, Adapter writes, instance creation/readiness, and Router discovery independently. If replicas increase without latency improvement, inspect loading, Pending resources, role balance, and other bottlenecks rather than expanding without bounds.
+Check each link independently: metric collection, computed targets, Adapter writes, instance creation and readiness, and Router discovery. If replicas increase without latency improving, inspect model loading, Pending resources, role balance, and other bottlenecks rather than scaling without bounds.
 
 References: [autoscaling interface](/docs/features/autoscaler), [rbg-planner](https://github.com/sgl-project/rbg-planner), [KEDA Prometheus Scaler](https://keda.sh/docs/latest/scalers/prometheus/), [coordinated scaling practice](https://github.com/sgl-project/rbg/blob/main/doc/best-practice/en/07-configuring-coordinated-policy.md).

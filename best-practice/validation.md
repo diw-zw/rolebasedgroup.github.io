@@ -2,15 +2,15 @@
 title: "Pre-Production Validation"
 ---
 
-## Choose capabilities by scenario
+## Introduction
 
-Choose the managed unit, then its changes. Single-Pod and multi-Pod patterns describe instance composition; role dependencies and discovery connect services; coordination limits cross-role progress. Recovery, updates, retirement, and rollback respectively control failure scope, resource reuse, member selection, and configuration restoration.
+Before running a long validation campaign, decide which capabilities the deployment actually needs. Start from the managed unit and how it changes. Single-Pod and multi-Pod patterns describe instance composition; role dependencies and discovery connect services; coordination limits cross-role progress. Recovery, updates, selective retirement, and rollback respectively control failure scope, resource reuse, member selection, and configuration restoration.
 
-Warmup, dynamic ports, ScalingAdapter, and shared cache solve distinct problems; enabling every feature is unnecessary. Engines own inference and cache protocols, Routers own request routing, external handlers own drain, and RBG owns orchestration. Validate their cooperation, not just Running Pods.
+Warmup, dynamic ports, ScalingAdapter, and shared cache solve distinct problems, so enabling every feature is unnecessary. Keep ownership explicit: engines own inference and cache protocols, Routers own request routing, external handlers own drain, and RBG owns orchestration. Validation should therefore cover how these systems cooperate, not merely whether Pods report Running.
 
 ## Test the lifecycle with consistent requests
 
-In an isolated namespace, record controller/CRD versions, engine image digests, model revisions, devices, network configuration, desired replicas, and policies. Multi-node tests also need actual member placement and device distribution.
+Use an isolated namespace, and record the full context of each run: controller and CRD versions, engine image digests, model revisions, devices, network configuration, desired replicas, and policies. Multi-node tests also need the actual member placement and device distribution. Without these records, later results are difficult to compare or explain.
 
 | Test | Action | Acceptance evidence |
 | --- | --- | --- |
@@ -23,11 +23,11 @@ In an isolated namespace, record controller/CRD versions, engine image digests, 
 | Deletion | Exercise configured preDelete | Traffic removal, drain, and label release complete without stuck members |
 | Warmup and cache | Compare cold, warmed, and shared-cache behavior | Verified files match placement; external hits have log/metric evidence |
 
-Define latency/error thresholds for the application. Example values or a single successful request are not capacity guarantees. Keep fault tests controlled and preserve configuration and logs first.
+Define latency and error thresholds for the application before testing. Example values or a single successful request are not capacity guarantees. Keep fault injection controlled, and save configuration and logs before changing anything.
 
 ## Separate controller and engine stress tests
 
-KWOK (Kubernetes WithOut Kubelet) simulates nodes and Pod state for large-scale orchestration tests. It does not simulate GPU computation, model loading, RDMA, or request latency. Use upstream `test/stress` in a dedicated cluster with matching source.
+Controller scale and engine performance fail for different reasons, so test them separately. KWOK (Kubernetes WithOut Kubelet) simulates nodes and Pod state for large-scale orchestration tests. It does not simulate GPU computation, model loading, RDMA, or request latency. Use upstream `test/stress` in a dedicated cluster with matching source.
 
 Run this in the upstream RBG repository after preparing KWOK and the controller according to [stress testing practice](https://github.com/sgl-project/rbg/blob/main/doc/best-practice/en/09-stress-testing-and-tuning.md). It creates, updates, and deletes test resources; never target production:
 
@@ -47,11 +47,11 @@ go run ./test/stress/ \
   --timeout=30m
 ```
 
-Five QPS means five submitted resource operations per second, not inference requests. Compare submission rate and actual completion throughput per phase. Inspect P50/P99 latency (50th/99th percentile), errors, API throttling, resourceVersion conflicts, and controller CPU/memory using reports, per-operation CSV, and logs.
+Five QPS means five submitted resource operations per second, not five inference requests. Compare the submission rate with actual completion throughput for each phase. Inspect P50/P99 latency (50th/99th percentile), errors, API throttling, resourceVersion conflicts, and controller CPU and memory using the reports, per-operation CSV, and logs.
 
-For CPU, heap, and goroutine details, enable Go `pprof` profiling only with controlled access in the test environment. Identify bottlenecks before raising reconcile concurrency, API QPS, or resource limits; retest one variable at a time to avoid moving pressure to the API Server. Upstream measurements are not universal thresholds.
+For CPU, heap, and goroutine details, enable Go `pprof` profiling only with controlled access in the test environment. Identify the bottleneck before raising reconcile concurrency, API QPS, or resource limits, and retest one variable at a time so pressure is not simply moved to the API Server. Upstream measurements are not universal thresholds.
 
-Engine stress tests require real devices, fixed input/output lengths and concurrency, and measurements of throughput, first-token latency, inter-token latency, end-to-end latency, errors, and cache hits. Include scale-out, update, and recovery periods, not only steady state.
+Engine stress tests require real devices, fixed input and output lengths, controlled concurrency, and measurements of throughput, first-token latency, inter-token latency, end-to-end latency, errors, and cache hits. Include scale-out, update, and recovery periods, not only steady state; production traffic rarely stays in steady state.
 
 ## Production checklist
 

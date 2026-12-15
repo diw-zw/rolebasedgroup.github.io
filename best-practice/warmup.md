@@ -4,15 +4,17 @@ title: "Pre-Deployment Warmup"
 
 import BestPracticeDiagram from '@site/src/components/BestPracticeDiagram';
 
-## Prepare target nodes ahead of startup
+## Introduction
 
-Remote model storage can make every new instance repeat downloads. `RoleBasedGroupWarmup` runs one-time node preparation, including image preload and custom containers. It prepares files; the engine still loads models and initializes distributed communication.
+When model weights live on remote storage, every newly scheduled instance may repeat the same expensive storage reads before it can serve. `RoleBasedGroupWarmup` moves that preparation ahead of deployment: it runs a one-time node preparation task, including image preload and custom containers.
 
-Use `targetNodes` before deployment, or `targetRoleBasedGroup` to discover nodes from an existing RBG's scheduled members. These targets are mutually exclusive, as are `targetNodes.nodeNames` and `nodeSelector`. Align the prepared nodes with workload placement or new instances will still read remote storage.
+What warmup does not do is equally important. It prepares files; the engine still loads the model into GPU memory and initializes distributed communication. Treat it as moving storage reads earlier, not as eliminating model startup.
+
+Choose the target before copying anything. Use `targetNodes` before deployment, or `targetRoleBasedGroup` to discover nodes from an existing RBG's scheduled members. These targets are mutually exclusive, as are `targetNodes.nodeNames` and `nodeSelector`. Most importantly, align prepared nodes with workload placement: if new instances can be scheduled onto nodes that were never warmed, they will still read remote storage.
 
 ## Copy into a versioned local path
 
-This is a complete Warmup resource structure. Replace node names and create a same-namespace `models-source` PVC (PersistentVolumeClaim). It assumes source files under `model-v1/` and a storage driver supporting concurrent reads from the selected nodes. Check local capacity and write permissions; do not copy untrusted files into arbitrary host paths.
+This is a complete Warmup resource structure. Replace the node names and create a `models-source` PVC (PersistentVolumeClaim) in the same namespace. It assumes source files under `model-v1/` and a storage driver that supports concurrent reads from the selected nodes. Check local capacity and write permissions beforehand; do not copy untrusted files into arbitrary host paths.
 
 ```yaml
 apiVersion: workloads.x-k8s.io/v1alpha2
@@ -55,7 +57,7 @@ spec:
           hostPath: {path: /var/lib/rbg-models, type: DirectoryOrCreate}
 ```
 
-Pin `model-v1` to a model revision and verify file sizes and checksums after copying. The script only copies and syncs; it does not implement integrity checks, resumable transfers, or atomic publication. Production scripts should handle retry residue and publish usable directories only after verification. Add suitable `spec.tolerations` for tainted target nodes.
+The directory name carries meaning. Pin `model-v1` to a specific model revision, and verify file sizes and checksums after copying; a warmup that only finishes `cp` has not proved that the engine will read a complete model. The example script only copies and syncs. It does not implement integrity checks, resumable transfers, or atomic publication. Production scripts should handle retry residue and publish usable directories only after verification. Add suitable `spec.tolerations` for tainted target nodes.
 
 Related engine Pod excerpt:
 
@@ -70,7 +72,7 @@ volumes:
     hostPath: {path: /var/lib/rbg-models, type: Directory}
 ```
 
-This omits image, command, device resources, and probes. Supply complete engine arguments. Host path and version directory must match warmup, and placement must stay on successfully prepared nodes.
+This excerpt omits the image, command, device resources, and probes; supply complete engine arguments in the real manifest. The host path and version directory must match warmup, and placement must stay on nodes whose preparation succeeded. Otherwise the engine will start with a missing or stale local path.
 
 <BestPracticeDiagram kind="warmup" />
 
@@ -80,7 +82,7 @@ Figure: Preparation happens before engine startup. Each selected node needs its 
 
 - `parallelism: 2` prepares two nodes concurrently; adjust for storage throughput and node I/O (input/output).
 - `backoffLimitPerNode: 1` bounds retries and `maxFailedNodes: 0` tolerates no permanently failed nodes.
-- Without `maxFailedNodes`, the overall job can report `Completed` with failed nodes. Always check node-level results.
+- Without `maxFailedNodes`, the overall job can report `Completed` even when some nodes failed. Always check node-level results rather than trusting the aggregate phase.
 - `globalTimeoutSeconds: 14400` is an illustrative four-hour budget measured from object creation, including target readiness waits. Size it for actual data volume and throughput.
 - Configure pull Secrets for private images in the corresponding actions. Image preload and custom actions share a warmup Pod on each node; all custom containers must finish successfully.
 
@@ -92,8 +94,8 @@ kubectl get rolebasedgroupwarmup model-v1-warmup -o yaml
 kubectl get pods -o wide
 ```
 
-Check `status.desired`, `succeeded`, `failed`, `customizedActionResults`, and file integrity on each node. Inspect logs of actual generated warmup Pods. Confirm engine placement and local reads, then compare cold and warmed startup times. Do not rely on aggregate phase alone.
+Check `status.desired`, `succeeded`, `failed`, `customizedActionResults`, and file integrity on each node. Inspect the logs of the actual generated warmup Pods, not only the Warmup object. After the engine starts, confirm placement and local reads, then compare cold and warmed startup times to see whether the exercise achieved its goal.
 
-Retain failures for diagnosis. Optional `ttlSecondsAfterFinished` cleans up the Warmup and its owned Pods; host-cache capacity, version eviction, and permissions remain separate responsibilities.
+Retain failure information for diagnosis. Optional `ttlSecondsAfterFinished` cleans up the Warmup and its owned Pods; host-cache capacity, version eviction, and permissions remain separate responsibilities.
 
 References: [Warmup API](/docs/reference/api), [placement and node caches](./inplace-update.md), [upstream deployment practice](https://github.com/sgl-project/rbg/blob/main/doc/best-practice/en/01-deploy-inference-service.md).

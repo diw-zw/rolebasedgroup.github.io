@@ -7,7 +7,7 @@ slug: /
 
 import BestPracticeDiagram from '@site/src/components/BestPracticeDiagram';
 
-These practices are for inference developers and platform engineers familiar with Kubernetes Pods, Services, and scheduling. A team's journey introduces the RBG (RoleBasedGroup) capabilities, followed by single-node deployment, multi-node instances, multiple roles, coordination, recovery, updates, maintenance, warmup, ports, scaling, and caching.
+These practices are for inference developers and platform engineers who know how Kubernetes Pods, Services, and scheduling work. Rather than listing every RBG (RoleBasedGroup) field, this section follows a team from a first deployment to daily operations: single-instance deployment, multi-node instances, multiple roles, coordination, recovery, updates, maintenance, warmup, dynamic ports, scaling, and shared caching.
 
 The story is illustrative, not a report of measured customer results. The team has an engine image, model weights, and launch arguments, and wants to deploy and maintain the service on Kubernetes.
 
@@ -21,19 +21,19 @@ Figure: The request Service selects Router instances. Solid arrows show the requ
 
 The team puts the engine in an `inference` role using `standalonePattern`: each instance is one Pod, and `replicas` sets the instance count. A Pod can request one or several GPUs; one Pod does not imply one GPU. The engine still owns its launch configuration, while RBG manages the instances.
 
-Health probes describe engine readiness, and a normal Service provides the request entry point. The team chooses Stateful mode for stable identities or Stateless mode for interchangeable replicas. See [single-role deployment](./standalone.md).
+Health probes describe engine readiness, and a normal Service provides the request entry point. The team keeps the default Stateful mode for stable identities, or chooses Stateless mode when instances are interchangeable. See [single-instance deployment](./standalone.md).
 
 ### Grow an instance beyond one machine
 
 A larger model no longer fits in one machine's memory. The team changes the role to `leaderWorkerPattern`, with a Leader and Workers running one instance together. This changes the Pod composition inside an instance; increasing `replicas` still adds complete inference instances.
 
-For two machines with eight GPUs each, `size: 2` means two Pods, while tensor parallelism can be 16. `size` is not the tensor-parallel degree. The team passes the injected Leader address, member count, and member index to the engine and checks cross-node communication. See [multi-node deployment](./multi-node.md).
+For two machines with eight GPUs each, `size: 2` means two Pods, while tensor parallelism can be 16. `size` is not the tensor-parallel degree. The team passes the injected Leader address, member count, and member index to the engine and checks cross-node communication. See [multi-node instance deployment](./multi-node.md).
 
 ### Separate input processing from output generation
 
 Longer inputs require separate resource planning for Prefill (processing input and producing the initial cache) and Decode (generating output tokens). In PD (Prefill-Decode) disaggregation, one RBG contains Router, Prefill, and Decode roles. Each role has its own replica count and can independently use single-Pod or Leader/Worker instances.
 
-The Router routes requests. RBG supplies role dependencies and discovery; the engine implements KV Cache (Key/Value cache) transfer between Prefill and Decode. The team moves shared images, volumes, and resources into `roleTemplates` and patches role-specific launch arguments. See [PD and discovery](./pd-discovery.md).
+The Router routes requests. RBG supplies role dependencies and discovery; the engine implements KV Cache (Key/Value cache) transfer between Prefill and Decode. The team moves shared images, volumes, and resources into `roleTemplates` and patches role-specific launch arguments. See [PD disaggregated deployment](./pd-discovery.md).
 
 ## Continue operations on the deployed examples
 
@@ -50,16 +50,16 @@ Keep each deployment's model, ports, storage, and GPU/TP settings. Additional re
 
 ## Choose controls for operational problems
 
-Once requests work, the team handles releases, failures, and capacity changes. Controls have different scopes: member failure affects a complete instance, rollout settings govern a role, and coordinated policies constrain multiple roles.
+Once requests work, the operational questions change: how to release safely, what to do when a member fails, and how to follow traffic. Controls have different scopes: member failure affects one complete instance, rollout settings govern a role, and coordinated policies constrain multiple roles.
 
 | Problem | RBG approach | Reading |
 | --- | --- | --- |
-| Prefill expands while Decode waits for resources, leaving new capacity unusable | A same-name `CoordinatedPolicy` limits creation and scale-out skew; `OrderReady` waits for the current batch | [Coordination](./coordination.md) |
-| A Worker restarts while the Leader waits on its old connection | Recreate the affected instance's members with `RecreateRoleInstanceOnPodRestart`; configure backoff and a recovery budget | [Recovery](./recovery.md) |
+| Prefill expands while Decode waits for resources, leaving new capacity unusable | A same-name `CoordinatedPolicy` limits creation and scale-out skew; `OrderReady` waits for the current batch | [Coordinated scaling](./coordination.md) |
+| A Worker restarts while the Leader waits on its old connection | Recreate the affected instance's members with `RecreateRoleInstanceOnPodRestart`; configure backoff and a recovery budget | [Failure recovery](./recovery.md) |
 | Image or Pod changes repeat expensive model preparation | Prefer in-place image updates when supported; use `Preferred` in-place scheduling when Pods must be replaced | [Updates and scheduling](./inplace-update.md) |
 | Instance deletion interrupts long requests | Declare `lifecycle.preDelete` signal labels; an external handler removes traffic and drains requests before releasing the gate | [Runtime and lifecycle](./runtime-hooks.md) |
-| A specific unhealthy instance must be removed | In Stateful mode, combine `excluded-ordinals` with the desired replica count and a deletion hook | [Maintenance and canary](./maintenance-canary.md) |
-| A release fails and must stop spreading | Use `paused` and `partition`, inspect historical configuration, then roll back | [Rollback](./rollback.md) |
+| A specific unhealthy instance must be removed | In Stateful mode, combine `excluded-ordinals` with the desired replica count and a deletion hook | [Retirement and canary](./maintenance-canary.md) |
+| A release fails and must stop spreading | Use `paused` and `partition`, inspect historical configuration, then roll back | [Pause and rollback](./rollback.md) |
 | Remote weight reads make startup unpredictable | Run `RoleBasedGroupWarmup` on target nodes before deployment; use the same paths in workload Pods | [Warmup](./warmup.md) |
 | hostNetwork Pods on the same node collide on fixed ports | Enable the allocator; the Leader allocates and Workers reference its port | [Dynamic ports](./dynamic-port.md) |
 | Manual scaling cannot follow traffic changes | Enable the role's ScalingAdapter and use HPA/KEDA; evaluate rbg-planner for latency targets | [Scaling](./scaling.md) |
@@ -71,7 +71,7 @@ Coordination bounds rollout progress, not cross-version protocol compatibility. 
 
 ### Share operational configuration
 
-As model count grows, `roleTemplates` reuse Pod configuration within one RBG. `ClusterEngineRuntimeProfile` supplies shared sidecars, init containers, volumes, and container patches across services. The two mechanisms serve different reuse scopes.
+As the number of models grows, the team stops copying the same Pod configuration. `roleTemplates` reuse Pod configuration within one RBG. `ClusterEngineRuntimeProfile` supplies shared sidecars, init containers, volumes, and container patches across services. The two mechanisms serve different reuse scopes.
 
 For example, a Patio sidecar coordinates engine lifecycle and exposes metrics; an optional Wrapper adapts engine launch commands. Requests still go from Router to Engine. External handlers own traffic removal and cache persistence. See [runtime integration](./runtime-hooks.md).
 

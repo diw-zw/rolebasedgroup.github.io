@@ -6,7 +6,7 @@ import BestPracticeDiagram from '@site/src/components/BestPracticeDiagram';
 
 ## 前言
 
-从健康的[多机部署](./multi-node.md)开始：`multi-engine` 使用原生 Stateful RoleInstance，一个实例含两个 Pod，每 Pod 8 张 GPU，TP16。保持模型、镜像、存储、网络和 Leader 的 8000 请求端口不变。本章会在测试命名空间删除 Worker，验证 RBG 重建的是整个实例，而不只是补一个缺失的 Pod，并确认推理随后恢复。基础示例只有一个实例，恢复期间会中断请求。
+从健康的[多机实例部署](./multi-node.md)开始：`multi-engine` 使用原生 Stateful RoleInstance，一个实例含两个 Pod，每 Pod 8 张 GPU，TP16。保持模型、镜像、存储、网络和 Leader 的 8000 请求端口不变。本章会在测试命名空间删除 Worker，验证 RBG 重建的是整个实例，而不只是补一个缺失的 Pod，并确认推理随后恢复。基础示例只有一个实例，恢复期间会中断请求。
 
 这个区别对分布式引擎很重要。存活的 Leader 仍保存着故障 Worker 的地址、rank 和通信状态；单独补建一个 Pod，并不一定能让 TP16 组重新可用。本章的恢复策略是在保持 Stateful 实例身份不变的情况下，重建受影响实例的全部成员。
 

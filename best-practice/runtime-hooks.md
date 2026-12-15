@@ -4,13 +4,15 @@ title: "Runtime Integration and Lifecycle Hooks"
 
 import BestPracticeDiagram from '@site/src/components/BestPracticeDiagram';
 
-## Add runtime support to single-engine
+## Introduction
 
-Continue with the healthy [single-engine deployment](./standalone.md), optionally after [the image update](./inplace-update.md). Keep DeepSeek V4.1 Flash, TP4, four GPUs per Pod, the model PVC, and port 8999. First inject Patio into its `inference` Pod; then, with an independently deployed drain handler, exercise deletion of an added instance.
+Continue with the healthy [single-engine deployment](./standalone.md), optionally after [the image update](./inplace-update.md). Keep DeepSeek V4.1 Flash, TP4, four GPUs per Pod, the model PVC, and port 8999. The chapter has two stages: first inject Patio into the `inference` Pod, then use an independently deployed drain handler to exercise deleting an added instance.
 
-Use a test namespace. Prepare a compatible Patio image, an `events.yaml` validated for that version and SGLang, and CRDs/controller/webhook supporting Engine Runtime Profile and role lifecycle fields. The configuration file and drain handler are environment-specific prerequisites; this chapter does not invent callbacks or a universal drain API. Without them, do not run the corresponding injection or deletion exercise.
+The reason for adding a runtime profile is reuse. The same sidecar, volume, and container patch can be declared once in a cluster-scoped Profile and then referenced by multiple services, instead of being copied into every Pod template. This chapter uses Patio as the example sidecar; the mechanism itself is not limited to Patio.
 
-`ClusterEngineRuntimeProfile` holds reusable helper containers, volumes, and container patches. The controller merges them into Pods referenced by `engineRuntimes`. The following diagram shows optional extensions as well as the Patio sidecar used here.
+Use a test namespace. Prepare a compatible Patio image, an `events.yaml` validated for that version and SGLang, and CRDs, controller, and webhook support for Engine Runtime Profile and role lifecycle fields. The configuration file and drain handler are environment-specific prerequisites; this chapter does not invent callbacks or a universal drain API. If they are not ready, skip the corresponding injection or deletion exercise.
+
+`ClusterEngineRuntimeProfile` holds reusable helper containers, volumes, and container patches. The controller merges them into Pods referenced through `engineRuntimes`. The following diagram shows the Patio sidecar used here and the optional extensions around it.
 
 <BestPracticeDiagram kind="runtime-overview" />
 
@@ -20,9 +22,9 @@ Model Store holds model weights, KV Store holds KV Cache (Key/Value cache), and 
 
 ## Request routing and runtime cooperation
 
-The Router sends requests to the Engine; RBG manages roles and instances. Patio is a helper container (sidecar) in the engine Pod that coordinates lifecycle and metrics. An optional Wrapper adapts the engine's launch command. Neither is the inference request proxy.
+Before configuring anything, separate the two paths. The Router sends inference requests to the Engine. Patio is a helper container (sidecar) in the engine Pod that coordinates lifecycle and metrics; an optional Wrapper adapts the engine's launch command. Neither component sits on the inference request path.
 
-`ClusterEngineRuntimeProfile` (Profile below) is a cluster-scoped resource containing reusable sidecars, init containers, volumes, and container patches. Unlike `roleTemplates` inside one RBG, a Profile can serve multiple RBGs. Check the Patio version's event configuration, engine interfaces, and permissions before injection.
+`ClusterEngineRuntimeProfile` (Profile below) is a cluster-scoped resource containing reusable sidecars, init containers, volumes, and container patches. Unlike `roleTemplates`, which are scoped to one RBG, a Profile can serve multiple RBGs. Check the Patio version's event configuration, engine interfaces, and permissions before injection.
 
 ### Two runtime cooperation modes
 
@@ -73,18 +75,18 @@ kubectl patch rbg single-engine --type=json -p='[
 kubectl get pods -l rbg.workloads.x-k8s.io/group-name=single-engine -w
 ```
 
-Adding a container can recreate the Pod; the single-replica service may be unavailable while the model loads. Wait for an actual Pod with both `engine` and `patio` containers, then check its volumes and Patio logs and repeat the 8999 request. Preserve any existing runtime references when adapting the patch.
+Adding a container can recreate the Pod, so the single-replica service may be unavailable while the model reloads. Wait for an actual Pod that contains both `engine` and `patio` containers, then check its volumes and Patio logs and repeat the 8999 request. If the role already has runtime references, preserve them when adapting the patch.
 
 - Under `standalonePattern`, this injects into the role's single-Pod instances.
 - Under `leaderWorkerPattern`, an unspecified `component` injects into the Leader only; add a separate `component: worker` reference for Workers.
 - Under `customComponentsPattern`, an unspecified `component` reaches all declared components; a component name narrows delivery.
 - Include sidecar resource requests in scheduling budgets and avoid container/volume name collisions with templates and other Profiles.
 
-A referenced Profile's `spec` is immutable. Publish a new name such as `inference-patio-v2`, migrate role references, and retain the old Profile for rollback. Matching CRDs, controller, and validating webhook are required; upgrading the image alone is insufficient for new fields.
+One rule avoids unpleasant surprises later: a referenced Profile's `spec` is immutable. To change it, publish a new name such as `inference-patio-v2`, migrate role references, and retain the old Profile for rollback. Matching CRDs, controller, and validating webhook are also required; upgrading only the image does not make new fields valid.
 
-## Optional command wrapping
+## Optional: command wrapping
 
-This exercise uses the direct HTTP form. Only if a tested image contains `/opt/wrapper`, publish a separate complete Profile with these `spec` patches and reference it on `single-engine`'s standalone role:
+This exercise uses the direct HTTP form, so the engine command remains untouched. Only if a tested image contains `/opt/wrapper`, publish a separate complete Profile with these `spec` patches and reference it on `single-engine`'s standalone role:
 
 ```yaml
 containerPatches:
@@ -106,7 +108,7 @@ Later `/command/0` inserts end up leftmost: `[/opt/wrapper, --, exec, <original 
 
 ## Drain before deletion
 
-Only after an external handler has been installed and tested, add this role-level setting to `single-engine.yaml`, preserving its image, template, and `engineRuntimes`:
+Deleting a serving instance safely requires work that RBG cannot infer from Kubernetes: remove the instance from the Router or registry, wait for accepted requests, and optionally persist application state. RBG provides the gate; your environment provides the handler. Only after an external handler has been installed and tested, add this role-level setting to `single-engine.yaml`, preserving its image, template, and `engineRuntimes`:
 
 ```yaml
 lifecycle:
@@ -115,15 +117,15 @@ lifecycle:
       runtime.example.com/drain: pending
 ```
 
-On instance deletion, the controller writes matching labels to RoleInstance and waits. An external handler must:
+When an instance enters deletion, the controller writes the matching labels to the RoleInstance and waits. The external handler must:
 
 1. Watch the signal, remove the instance from the Router or registry, and stop new requests.
 2. Wait for accepted requests and any application-specific cache persistence.
 3. Remove the matching RoleInstance labels to release deletion.
 
-Without a handler, labels do not perform the application work and deletion can remain blocked. Deploy the handler independently, grant minimal RoleInstance permissions, and make processing idempotent. It must not exit with the instance being deleted. Define alerts and operator actions for drain failures rather than clearing labels by default.
+Without a handler, the labels do not perform application work and deletion can remain blocked. Deploy the handler independently, grant it minimal RoleInstance permissions, and make its processing idempotent. It must not terminate together with the instance being deleted. Define alerts and operator actions for drain failures; do not use label clearing as the default remedy.
 
-Check that the installed release supports role-level `lifecycle`. This hook differs from in-place update grace periods and container `preStop`; see the [lifecycle proposal](/proposal/2026/11/11/ri-lifecycle) for state transitions.
+Check that the installed release supports role-level `lifecycle`. This hook has a different responsibility from in-place update grace periods and container `preStop`; see the [lifecycle proposal](/proposal/2026/11/11/ri-lifecycle) for state transitions.
 
 <BestPracticeDiagram kind="deletion" />
 
@@ -139,11 +141,11 @@ kubectl logs single-engine-inference-0 -c patio --tail=100
 kubectl get roleinstance single-engine-inference-0 -o yaml
 ```
 
-Inspect actual containers, volumes, commands, patch Warning events, and engine connectivity. Repeat the [single-node health and chat requests](./standalone.md). Injection is successful only when Patio reaches the engine and both containers are healthy.
+Inspect the actual containers, volumes, commands, patch Warning events, and engine connectivity. Then repeat the [single-node health and chat requests](./standalone.md). Injection is successful only when Patio reaches the engine and both containers are healthy; the Profile being referenced is not sufficient evidence.
 
 ## Exercise the drain handler on instance 1
 
-Reserve eight GPUs total and storage supporting two concurrent mounts. Scale to two instances, apply the lifecycle setting in your updated source manifest, and wait for both healthy Pods. The handler must identify `single-engine-inference-1`, remove its traffic, wait for accepted requests, and clear its signal label. If the current deployment has exclusions from another exercise, finish that exercise first.
+Reserve eight GPUs in total and storage that supports two concurrent mounts. Scale to two instances, apply the lifecycle setting in your updated source manifest, and wait for both Pods to become healthy. During the exercise, the handler must identify `single-engine-inference-1`, remove its traffic, wait for accepted requests, and clear its signal label. If the deployment still carries exclusions from another exercise, finish that exercise first.
 
 ```bash
 kubectl patch rbg single-engine --type=json -p='[
@@ -185,9 +187,9 @@ kubectl get pod single-engine-inference-1 -o yaml
 kubectl get events --sort-by=.lastTimestamp
 ```
 
-The retiring instance's endpoint must stop accepting new requests before drain completes. The instance should remain held until drain completes, then its Pod should disappear. Fast handlers may complete before a watch prints the label; use handler logs for the transition. Recheck instance 0's readiness and repeat inference through the Service.
+The retiring instance's endpoint must stop accepting new requests before the drain completes. The instance should remain held until the drain is finished, and only then should its Pod disappear. A fast handler may complete before a watch prints the label, so use handler logs to confirm the transition. Finally, recheck instance 0's readiness and repeat inference through the Service.
 
-If drain stalls, stop new test load and inspect handler permissions, traffic removal, active requests, and events. Do not clear the signal simply to force deletion. Resume only after the handler can complete its work; otherwise keep the healthy serving instance and escalate the blocked deletion.
+If the drain stalls, stop adding test load and inspect handler permissions, traffic removal, active requests, and events. Do not clear the signal label simply to force deletion. Resume only after the handler can complete its work; otherwise keep the healthy serving instance and escalate the blocked deletion.
 
 Return the source manifest to `replicas: 1`. To remove runtime injection later, remove only the corresponding `engineRuntimes` reference and apply during an approved interruption window. Keep the old Profile and ConfigMap until no live or rollback template needs them. Do not remove lifecycle protection while a deletion is waiting.
 
