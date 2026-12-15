@@ -11,6 +11,10 @@
     "message": "文档",
     "description": "Navbar item with label Documentation"
   },
+  "item.label.Best Practice": {
+    "message": "最佳实践",
+    "description": "Navbar item with label Best Practice"
+  },
   "item.label.Blog": {
     "message": "博客",
     "description": "Navbar item with label Blog"

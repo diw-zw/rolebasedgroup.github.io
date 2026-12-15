@@ -1,0 +1,14 @@
+{
+  "sidebar.bestPracticeSidebar.category.Workload Organization": {
+    "message": "负载组织",
+    "description": "The label for category Workload Organization in sidebar bestPracticeSidebar"
+  },
+  "sidebar.bestPracticeSidebar.category.Operations and Recovery": {
+    "message": "运维与恢复",
+    "description": "The label for category Operations and Recovery in sidebar bestPracticeSidebar"
+  },
+  "sidebar.bestPracticeSidebar.category.Startup and Capacity": {
+    "message": "启动与容量",
+    "description": "The label for category Startup and Capacity in sidebar bestPracticeSidebar"
+  }
+}

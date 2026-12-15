@@ -92,6 +92,18 @@ const config = {
 
   plugins: [
     [
+      "@docusaurus/plugin-content-docs",
+      /** @type {import('@docusaurus/plugin-content-docs').Options} */
+      ({
+        id: "best-practice",
+        path: "best-practice",
+        routeBasePath: "best-practice",
+        sidebarPath: "./best-practice-sidebars.js",
+        sidebarCollapsible: false,
+        editUrl: "https://github.com/rolebasedgroup/rolebasedgroup.github.io/edit/main/best-practice/",
+      }),
+    ],
+    [
       "@docusaurus/plugin-content-blog",
       /** @type {import('@docusaurus/plugin-content-blog').Options} */
       ({
@@ -135,6 +147,13 @@ const config = {
             sidebarId: "docsSidebar",
             position: "left",
             label: "Documentation",
+          },
+          {
+            type: "docSidebar",
+            docsPluginId: "best-practice",
+            sidebarId: "bestPracticeSidebar",
+            position: "left",
+            label: "Best Practice",
           },
           {
             to: "/blog",
