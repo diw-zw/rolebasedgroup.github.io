@@ -4,7 +4,7 @@ title: "Release Pause and Rollback"
 
 ## Introduction
 
-Continue from [retirement and canary](./maintenance-canary.md): `single-engine` has Stateful identities `[0,2,3]`, each using four GPUs and TP4. Only the image was changed; model paths, PVC, port 8999, and runtime/lifecycle settings remain unchanged. Assume instance 3 fails the request comparison. Use the same test namespace, `kubectl`, `jq`, and the saved `single-before-canary.json`. Do not deploy a deliberately broken image just to demonstrate rollback.
+Continue from [canary image release](./canary-update.md): `single-engine` has Stateful identities `[0,1,2]`, each using four GPUs and TP4. Only the image was changed; model paths, PVC, port 8999, and runtime/lifecycle settings remain unchanged. Assume instance 2 fails the request comparison. Use the same test namespace, `kubectl`, `jq`, and the saved `single-before-canary.json`. Do not deploy a deliberately broken image just to demonstrate rollback.
 
 The first action is to stop the release, not to repair it. Pause before lowering the partition further, so no additional instance receives the faulty image while you investigate. The role-level configuration below describes the resulting state; the command changes only `paused`, preserving the current partition and budgets:
 
@@ -26,7 +26,7 @@ kubectl patch rbg single-engine --type=json -p='[
 kubectl get rbg single-engine -o json > single-failed-canary.json
 kubectl get roleinstance -l rbg.workloads.x-k8s.io/group-name=single-engine -o yaml
 kubectl get events --sort-by=.lastTimestamp
-kubectl logs single-engine-inference-3 -c engine --tail=200 > single-canary-failed.log
+kubectl logs single-engine-inference-2 -c engine --tail=200 > single-canary-failed.log
 ```
 
 Pause stops subsequent rollout. It does not stop running requests, and it does not revert the canary that already runs the new image. Stop test load; in production, remove the faulty instance through the configured traffic controller and check remaining capacity. Because normal Service routing includes ready canary Pods, pausing alone does not isolate traffic.
@@ -79,10 +79,10 @@ kubectl get pods -l rbg.workloads.x-k8s.io/group-name=single-engine -o custom-co
 kubectl get roleinstanceset single-engine-inference -o yaml
 ```
 
-Wait for the old image to reach every eligible instance and for the canary container to actually restart; an immediate Ready condition can still describe the failed container. Instances `[0,2,3]`, replicas 3, and excluded ordinal 1 should be retained. Repeat the preceding chapter's direct instance-3 request on local port 19003, then the Service request on 8999, and compare the same answers, errors, and latency. A successful patch or `undo` is only a configuration write; it does not prove recovered inference.
+Wait for the old image to reach every eligible instance and for the canary container to actually restart; an immediate Ready condition can still describe the failed container. Instances `[0,1,2]` and replicas 3 should be retained. Repeat the preceding chapter's direct instance-2 request on local port 19002, then the Service request on 8999, and compare the same answers, errors, and latency. A successful patch or `undo` is only a configuration write; it does not prove recovered inference.
 
 If progress stops, inspect pause, partition, unavailable budgets, unreleased lifecycle labels, image pull/model loading errors, and GPU/node-memory availability. This standalone exercise has no CoordinatedPolicy; when applying the procedure to PD, also check the independent policy and cross-role protocol compatibility. Do not delete all Pods to bypass the cause.
 
 After service recovery, write the accepted image and rollout settings into `single-engine.yaml`, keeping the current replicas and exclusions. Resume traffic only after the same acceptance checks pass. Finish the previous chapter's scale-down cleanup separately; rollback does not undo selective retirement or restore dense ordinals.
 
-References: [revision history](/docs/features/revision), [rolling update practice](https://github.com/sgl-project/rbg/blob/main/doc/best-practice/en/03-configuring-rolling-updates.md), [retirement and canary](./maintenance-canary.md).
+References: [revision history](/docs/features/revision), [rolling update practice](https://github.com/sgl-project/rbg/blob/main/doc/best-practice/en/03-configuring-rolling-updates.md), [canary image release](./canary-update.md).

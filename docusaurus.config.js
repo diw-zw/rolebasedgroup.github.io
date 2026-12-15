@@ -65,7 +65,6 @@ const config = {
         docs: {
           sidebarPath: "./sidebars.js",
           sidebarCollapsible: false,
-          editUrl: "https://github.com/rolebasedgroup/rolebasedgroup.github.io/edit/main/docs/",
         },
         blog: {
           showReadingTime: true,
@@ -100,7 +99,6 @@ const config = {
         routeBasePath: "best-practice",
         sidebarPath: "./best-practice-sidebars.js",
         sidebarCollapsible: false,
-        editUrl: "https://github.com/rolebasedgroup/rolebasedgroup.github.io/edit/main/best-practice/",
       }),
     ],
     [

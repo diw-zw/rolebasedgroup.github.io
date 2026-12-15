@@ -26,8 +26,6 @@ scalingAdapter:
 
 The controller creates a `RoleBasedGroupScalingAdapter` named `<rbg-name>-<role-name>`. HPA (Horizontal Pod Autoscaler) writes the desired role replica count through its scale subresource. The Adapter is only an interface: it exposes the role to autoscaling systems, but does not decide what the target should be.
 
-This is why one role should have at most one automatic replica decision source. Avoid declarative manifests continually overwriting `replicas`, multiple HPA or KEDA writers, or simultaneous Planner control. Define field ownership explicitly in GitOps.
-
 ## KEDA driven by running Decode requests
 
 KEDA (Kubernetes Event-driven Autoscaling) turns a metric into an HPA. It queries Prometheus and creates the HPA that ultimately writes to the Adapter. This complete ScaledObject structure requires KEDA, Prometheus, and the enabled `pd-inference` Decode Adapter. Replace the Prometheus address and query labels, and place it in the workload namespace:
@@ -64,9 +62,11 @@ The query returns the total number of running Decode requests. With `AverageValu
 
 The 15-second polling interval and 300-second scale-down window are also examples. Stabilization reduces replica oscillation but does not replace draining instances before removal. Missing metrics are not the same as zero load, so do not treat a collection failure as permission to scale down. Bounds must satisfy Gang minimums, device availability, model loading time, and latency requirements.
 
-## Evaluate latency targets with rbg-planner
+## Use KEDA and rbg-planner according to the control target
 
-Request-count thresholds answer "how much work is in flight", not "what latency users experience". rbg-planner addresses the second question. It is a separate capacity-planning extension, not a bundled RBG controller, and estimates Prefill and Decode replicas from engine metrics and performance data. Install its CRDs and controller first. This AutoScaler excerpt omits version-specific profiling and prediction settings that must be supplied:
+KEDA's request-count thresholds answer "how much work is in flight", while rbg-planner answers "what replica count should meet latency targets". The two mechanisms are not sequential steps: they can be used together or separately. When both write the same role, their bounds and behavior must be designed together; otherwise the target can oscillate between the two controllers.
+
+rbg-planner is a separate capacity-planning extension, not a bundled RBG controller. It estimates Prefill and Decode replicas from engine metrics and performance data. Install its CRDs and controller first. This AutoScaler excerpt omits version-specific profiling and prediction settings that must be supplied:
 
 ```yaml
 apiVersion: inference-extension.rolebasedgroup.io/v1alpha1
@@ -92,7 +92,7 @@ spec:
 
 AutoScaler uses the target RBG's name and namespace. Replace the model name and provide matching performance data. The 500-millisecond Time To First Token (TTFT) and 50-millisecond Inter-Token Latency (ITL) are illustrative targets. Plan Prefill and Decode replica bounds separately; they do not need to match.
 
-Start with `dryRun: true` and compare its recommendations with actual request lengths, load, errors, and latency before trusting it. Before enabling writes, remove competing replica controllers and review drain, coordination, and scheduling minimums.
+Start with `dryRun: true` and compare its recommendations with actual request lengths, load, errors, and latency before trusting it. When combining it with another controller, review bounds, stabilization, write cadence, drain, coordination, and scheduling minimums together.
 
 ## Validate the full control chain
 

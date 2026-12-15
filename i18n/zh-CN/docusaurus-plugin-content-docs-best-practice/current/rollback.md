@@ -4,7 +4,7 @@ title: "发布暂停与回滚"
 
 ## 前言
 
-接着[实例下线与灰度发布](./maintenance-canary.md)：`single-engine` 的 Stateful 身份为 `[0,2,3]`，每实例 4 张 GPU、TP4；只修改了镜像，模型路径、PVC、8999 端口和 runtime/lifecycle 配置未变化。假设实例 3 的请求对比未通过，使用同一测试命名空间、`kubectl`、`jq` 和保存的 `single-before-canary.json`。不要为了演示回滚而故意部署坏镜像。
+接着[镜像灰度发布](./canary-update.md)：`single-engine` 的 Stateful 身份为 `[0,1,2]`，每实例 4 张 GPU、TP4；只修改了镜像，模型路径、PVC、8999 端口和 runtime/lifecycle 配置未变化。假设实例 2 的请求对比未通过，使用同一测试命名空间、`kubectl`、`jq` 和保存的 `single-before-canary.json`。不要为了演示回滚而故意部署坏镜像。
 
 第一个动作是让发布停下来，而不是立刻修复。继续降低分区之前先暂停，避免排查期间还有更多实例拿到问题镜像。以下角色节选描述暂停后的状态，命令只修改 `paused`，保留当前分区与预算：
 
@@ -26,7 +26,7 @@ kubectl patch rbg single-engine --type=json -p='[
 kubectl get rbg single-engine -o json > single-failed-canary.json
 kubectl get roleinstance -l rbg.workloads.x-k8s.io/group-name=single-engine -o yaml
 kubectl get events --sort-by=.lastTimestamp
-kubectl logs single-engine-inference-3 -c engine --tail=200 > single-canary-failed.log
+kubectl logs single-engine-inference-2 -c engine --tail=200 > single-canary-failed.log
 ```
 
 暂停只阻止后续更新。它不会停止运行中的请求，也不会把已经运行新镜像的灰度实例退回去。请停止测试负载；生产环境通过已配置的流量控制程序摘除故障实例，并确认剩余容量。由于普通 Service 仍会路由到就绪的灰度 Pod，只暂停并不能隔离流量。
@@ -79,10 +79,10 @@ kubectl get pods -l rbg.workloads.x-k8s.io/group-name=single-engine -o custom-co
 kubectl get roleinstanceset single-engine-inference -o yaml
 ```
 
-等待旧镜像到达所有可更新实例，并确认灰度容器真正重启；立即得到的 Ready 可能仍描述故障容器。成员 `[0,2,3]`、副本数 3、排除序号 1 应保持。重复前章在本地 19003 端口直连实例 3 的请求，再通过 8999 Service 发请求，并对比同一组回答、错误和延迟。补丁或 `undo` 成功只说明配置已写入，并不能证明推理已经恢复。
+等待旧镜像到达所有可更新实例，并确认灰度容器真正重启；立即得到的 Ready 可能仍描述故障容器。成员 `[0,1,2]` 和副本数 3 应保持。重复前章在本地 19002 端口直连实例 2 的请求，再通过 8999 Service 发请求，并对比同一组回答、错误和延迟。补丁或 `undo` 成功只说明配置已写入，并不能证明推理已经恢复。
 
 如果回滚停住，检查暂停、分区、不可用预算、未释放的生命周期标签、镜像拉取与模型加载错误、GPU 和节点内存。本次 standalone 演练没有 CoordinatedPolicy；把流程用于 PD 时，还要检查独立策略和跨角色协议兼容性。不要通过删除全部 Pod 绕过根因。
 
 服务恢复后，将接受的镜像和更新策略写回 `single-engine.yaml`，保留当前副本数和排除项。通过相同验收后再恢复流量。前章的缩容收尾单独进行；配置回滚不撤销指定下线，也不恢复连续序号。
 
-延伸阅读：[版本历史](/zh-CN/docs/features/revision)、[滚动更新实践](https://github.com/sgl-project/rbg/blob/main/doc/best-practice/zh/03-configuring-rolling-updates.md)、[实例下线与灰度发布](./maintenance-canary.md)。
+延伸阅读：[版本历史](/zh-CN/docs/features/revision)、[滚动更新实践](https://github.com/sgl-project/rbg/blob/main/doc/best-practice/zh/03-configuring-rolling-updates.md)、[镜像灰度发布](./canary-update.md)。

@@ -15,73 +15,91 @@ The story is illustrative, not a report of measured customer results. The team h
 
 <BestPracticeDiagram kind="overview" />
 
-Figure: The request Service selects Router instances. Solid arrows show the request path; the dashed arrow shows engine-managed KV Cache transfer. Each engine instance can use one Pod or a Leader/Worker group, depending on the model.
+Figure: One RBG manages the Router, Prefill, and Decode roles, each of which can scale independently. Solid arrows show request routing: Router forwards client requests to Prefill and Decode, which process input and generate output, respectively.
 
-### Start with a model that fits on one machine
+### Single-instance deployment
 
 The team puts the engine in an `inference` role using `standalonePattern`: each instance is one Pod, and `replicas` sets the instance count. A Pod can request one or several GPUs; one Pod does not imply one GPU. The engine still owns its launch configuration, while RBG manages the instances.
 
 Health probes describe engine readiness, and a normal Service provides the request entry point. The team keeps the default Stateful mode for stable identities, or chooses Stateless mode when instances are interchangeable. See [single-instance deployment](./standalone.md).
 
-### Grow an instance beyond one machine
+### Multi-node instance deployment
 
 A larger model no longer fits in one machine's memory. The team changes the role to `leaderWorkerPattern`, with a Leader and Workers running one instance together. This changes the Pod composition inside an instance; increasing `replicas` still adds complete inference instances.
 
 For two machines with eight GPUs each, `size: 2` means two Pods, while tensor parallelism can be 16. `size` is not the tensor-parallel degree. The team passes the injected Leader address, member count, and member index to the engine and checks cross-node communication. See [multi-node instance deployment](./multi-node.md).
 
-### Separate input processing from output generation
+### PD disaggregated deployment
 
 Longer inputs require separate resource planning for Prefill (processing input and producing the initial cache) and Decode (generating output tokens). In PD (Prefill-Decode) disaggregation, one RBG contains Router, Prefill, and Decode roles. Each role has its own replica count and can independently use single-Pod or Leader/Worker instances.
 
 The Router routes requests. RBG supplies role dependencies and discovery; the engine implements KV Cache (Key/Value cache) transfer between Prefill and Decode. The team moves shared images, volumes, and resources into `roleTemplates` and patches role-specific launch arguments. See [PD disaggregated deployment](./pd-discovery.md).
 
-## Continue operations on the deployed examples
+## Once requests work, the first operations problems appear
 
-The operations chapters reuse the earlier manifests rather than introduce a new generic workload. Commands use the current Kubernetes context and namespace; check both before making changes. Run the exercises in a test namespace and stop competing autoscaling or GitOps writes while making temporary edits.
+After all three deployments can answer requests, the team's work is not finished. Traffic growth, member failures, and new image releases are the first three categories that appear in their incident log. The following chapters do not introduce a new generic workload; they reuse `single-engine`, `multi-engine`, and `pd-inference`, so each control can be observed on a familiar deployment. Run the exercises in a test namespace; commands use the current Kubernetes context and namespace, so check both before making changes, and stop competing autoscaling or GitOps writes while making temporary edits.
 
-| Starting deployment | Exercise | Capacity during the exercise |
-| --- | --- | --- |
-| `pd-inference`: one Prefill + one Decode + one Router | [Scale both engines to two](./coordination.md), check readiness and Router backend refresh, then return to one each | 16 GPUs and four RDMA allocations; Router unchanged |
-| `multi-engine`: one Leader + one Worker | [Delete the Worker and recover the instance](./recovery.md), compare both Pod UIDs, then repeat inference | 16 GPUs; the single instance is interrupted |
-| `single-engine`: one four-GPU Pod | [Image update](./inplace-update.md), then optional [Patio injection and deletion drain](./runtime-hooks.md) | 4 GPUs for update; 8 for the two-instance drain exercise |
-| The same healthy `single-engine` | [Scale to three, retire 1, add 3, canary 3](./maintenance-canary.md), then [pause and restore the saved image](./rollback.md) if validation fails | 12 GPUs; retain the pre-canary snapshot |
+### Coordinated multi-role scaling
 
-Keep each deployment's model, ports, storage, and GPU/TP settings. Additional replicas require enough CPU/node memory and concurrent model-volume mounts. Runtime callbacks, drain handlers, and Router refresh are stated prerequisites where needed. Each exercise ends with request checks and cleanup; write accepted changes back to the source manifest before later applies.
+The first PD scale-out exposed a timing problem: Prefill received resources quickly while Decode remained queued. The new Prefill capacity could not process requests end to end; it merely held GPUs while waiting for the other role. The team created a same-name `CoordinatedPolicy` for `pd-inference`, using `scaling.maxSkew` to bound role progress and `OrderReady` to wait for the current batch to become ready. The exercise needs 16 GPUs and four RDMA allocations, with the Router unchanged; after validation, the team scales back to one instance each. See [coordinated scaling and updates](./coordination.md).
 
-## Choose controls for operational problems
+### Single-member failure, whole-instance restart
 
-Once requests work, the operational questions change: how to release safely, what to do when a member fails, and how to follow traffic. Controls have different scopes: member failure affects one complete instance, rollout settings govern a role, and coordinated policies constrain multiple roles.
+Later, a Worker in the multi-node instance was deleted. The team initially expected Kubernetes to replace only the missing Pod. In practice, the surviving Leader still held the old member's address and communication state, so the TP16 group did not recover. They configured `RecreateRoleInstanceOnPodRestart` on `multi-engine`, letting RBG recreate all members of the affected instance, with backoff and a recovery budget limiting repeated faults. The exercise retains 16 GPUs; service is interrupted while the single instance recovers. See [instance failure recovery](./recovery.md).
 
-| Problem | RBG approach | Reading |
-| --- | --- | --- |
-| Prefill expands while Decode waits for resources, leaving new capacity unusable | A same-name `CoordinatedPolicy` limits creation and scale-out skew; `OrderReady` waits for the current batch | [Coordinated scaling](./coordination.md) |
-| A Worker restarts while the Leader waits on its old connection | Recreate the affected instance's members with `RecreateRoleInstanceOnPodRestart`; configure backoff and a recovery budget | [Failure recovery](./recovery.md) |
-| Image or Pod changes repeat expensive model preparation | Prefer in-place image updates when supported; use `Preferred` in-place scheduling when Pods must be replaced | [Updates and scheduling](./inplace-update.md) |
-| Instance deletion interrupts long requests | Declare `lifecycle.preDelete` signal labels; an external handler removes traffic and drains requests before releasing the gate | [Runtime and lifecycle](./runtime-hooks.md) |
-| A specific unhealthy instance must be removed | In Stateful mode, combine `excluded-ordinals` with the desired replica count and a deletion hook | [Retirement and canary](./maintenance-canary.md) |
-| A release fails and must stop spreading | Use `paused` and `partition`, inspect historical configuration, then roll back | [Pause and rollback](./rollback.md) |
-| Remote weight reads make startup unpredictable | Run `RoleBasedGroupWarmup` on target nodes before deployment; use the same paths in workload Pods | [Warmup](./warmup.md) |
-| hostNetwork Pods on the same node collide on fixed ports | Enable the allocator; the Leader allocates and Workers reference its port | [Dynamic ports](./dynamic-port.md) |
-| Manual scaling cannot follow traffic changes | Enable the role's ScalingAdapter and use HPA/KEDA; evaluate rbg-planner for latency targets | [Scaling](./scaling.md) |
-| Replicas repeatedly compute the same prefix | Deploy Mooncake Master/Store with RBG and connect SGLang HiCache | [Shared KV Cache](./mooncake.md) |
+### In-place update and in-place scheduling
 
-Coordination bounds rollout progress, not cross-version protocol compatibility. In-place updates restart containers and do not guarantee preservation of process-local or GPU-resident KV Cache. The team checks engine compatibility, request errors, and latency as well as Pod readiness.
+When the team released a new image, what they wanted to avoid was twofold: the Pod being replaced and rescheduled onto another node, and the model files, page cache, and compiled artifacts already prepared on the old node becoming useless. They enabled in-place updates on `single-engine`: for supported image-only changes, the Pod and node remain unchanged and the container restarts; when replacement is necessary, `Preferred` in-place scheduling encourages the new Pod to return to the previous node. This exercise needs only the original four GPUs. In-place updates do not skip pulling the new image; if the node does not already have it, it is still downloaded, and image preloading belongs to [pre-deployment warmup](./warmup.md). The team also records the boundary: in-place updates do not guarantee preservation of process-local or GPU-resident KV Cache. See [in-place updates and scheduling](./inplace-update.md).
+
+### Service lifecycle control
+
+Deleting a serving instance directly interrupted long requests. The team declared `lifecycle.preDelete` signal labels on the role; an independently deployed external handler removes the instance from the Router, waits for accepted requests, and then releases the deletion gate. Patio is also injected into the engine Pod through `ClusterEngineRuntimeProfile` for lifecycle cooperation and metrics. The two-instance drain exercise needs eight GPUs. See [runtime integration and lifecycle hooks](./runtime-hooks.md).
+
+### Selective scale-down of a failed instance
+
+When one instance or its node behaved abnormally, the default scale-down order did not necessarily choose it. The team scaled `single-engine` to three instances and used `excluded-ordinals` to retire identity 1, confirming that only the affected instance exited and released devices. Before the release exercise, they restore a dense membership. The exercise needs 12 GPUs. See [selective instance retirement](./selective-retirement.md).
+
+### Canary release
+
+Before a new image reaches every instance, the team uses `partition: 2` so only instance 2 updates first, compares answers, errors, and latency with instances 0 and 1, then expands one step at a time. The exercise needs 12 GPUs and retains the pre-canary snapshot. If the canary fails, they set `paused`, stop further rollout, and restore the saved image. See [canary image release](./canary-update.md) and [release pause and rollback](./rollback.md).
+
+## As deployments multiply, the team improves runtime efficiency
+
+Once the deployment and release process stabilized, attention shifted to startup time, port collisions, capacity following traffic, and repeated computation. These problems no longer came from a single incident; they came from everyday waste.
+
+### Pre-deployment warmup
+
+With model weights on remote storage, every new instance repeated the same reads, making startup time unpredictable. The team used `RoleBasedGroupWarmup` to preload images and copy weights on target nodes before deployment, with workload Pods using the same paths. Warmup moves storage reads earlier; it does not eliminate model loading or distributed communication initialization. See [pre-deployment warmup](./warmup.md).
+
+### Dynamic ports and component discovery
+
+After enabling hostNetwork, members placed on the same node could fail to start because they listened on the same fixed port. The team enabled the port allocator: the Leader requests a value from the configured range, Workers reference their instance's Leader value, and engine arguments consume the injected environment variable. The initialization port becomes dynamic; other fixed ports still need separate planning. See [dynamic ports and component discovery](./dynamic-port.md).
+
+### Manual and automatic scaling
+
+Request volume differed sharply between day and night, and manual `replicas` edits were both late and error-prone. The team enabled the ScalingAdapter for the Decode role. KEDA/HPA can adjust replicas from running requests; rbg-planner can estimate them from latency targets; the two mechanisms can be used together or separately. Missing metrics are not interpreted as zero load. See [manual and automatic scaling](./scaling.md).
+
+### Mooncake shared KV cache
+
+Logs showed multiple instances recomputing the same system prompts and long-document prefixes. The team deployed Mooncake Master/Store with RBG and configured SGLang HiCache to use it as the external cache backend. Master write counters do not by themselves prove cross-instance reuse, so the team validates the result with hit metrics and first-token latency on two instances. See [Mooncake shared KV cache](./mooncake.md).
+
+These exercises also expose common boundaries. Coordination bounds progress, not cross-version protocol compatibility; in-place updates restart containers and do not guarantee preservation of process-local or GPU-resident KV Cache. The team therefore checks engine compatibility, request errors, and latency before calling a service healthy—not just Pod readiness.
 
 ## Supporting capabilities and specialized scenarios
 
-### Share operational configuration
+### Runtime integration and lifecycle hooks
 
 As the number of models grows, the team stops copying the same Pod configuration. `roleTemplates` reuse Pod configuration within one RBG. `ClusterEngineRuntimeProfile` supplies shared sidecars, init containers, volumes, and container patches across services. The two mechanisms serve different reuse scopes.
 
 For example, a Patio sidecar coordinates engine lifecycle and exposes metrics; an optional Wrapper adapts engine launch commands. Requests still go from Router to Engine. External handlers own traffic removal and cache persistence. See [runtime integration](./runtime-hooks.md).
 
-### Express complex topology and hardware constraints
+### Workload patterns and scheduling constraints
 
 Use `customComponentsPattern` for differently named components within an instance, with component discovery and creation/deletion ordering. Use Gang scheduling when a distributed instance needs resources as a group, and exclusive topology or affinity when interconnect placement matters. RDMA (Remote Direct Memory Access) devices and GPU drivers are cluster dependencies; RBG does not replace device plugins or network configuration.
 
 See [patterns](/docs/features/patterns), [Gang scheduling](/docs/features/gang-scheduling), [exclusive topology](/docs/features/exclusive-topology), and [ports and component discovery](./dynamic-port.md).
 
-### Validate the lifecycle before production
+### Pre-production validation
 
 The team tests creation, scale-out, member failure, canary rollout, rollback, and deletion, recording controller and engine latency separately. KWOK can simulate large Pod populations for orchestration tests. Real model, GPU, network, and cache performance still require real resources. See [validation and checklist](./validation.md).
 

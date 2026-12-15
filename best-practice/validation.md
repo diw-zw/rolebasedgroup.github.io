@@ -59,7 +59,7 @@ Engine stress tests require real devices, fixed input and output lengths, contro
 - [ ] GPU/RDMA plugins, labels, topology, model storage, and permissions are available.
 - [ ] Replicas and per-instance Pod/device counts are budgeted separately, with rollout/recovery headroom.
 - [ ] Probes reflect engine readiness; DNS, topology files, and Router discovery work during scaling.
-- [ ] Each role has one replica writer; missing scaling metrics are not interpreted as zero load.
+- [ ] Multiple replica writers, if enabled, have aligned bounds and stabilization; missing scaling metrics are not interpreted as zero load.
 - [ ] Recovery scope, limits, lifecycle handlers, and alerts have been tested.
 - [ ] Canary/rollback checks inspect actual images and revisions; models, Profiles, and external policies have recoverable versions.
 - [ ] Node-cache capacity/eviction and shared-cache isolation/fallback are defined.

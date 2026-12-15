@@ -8,7 +8,9 @@ import BestPracticeDiagram from '@site/src/components/BestPracticeDiagram';
 
 Continue from [single-node deployment](./standalone.md): `single-engine`, role `inference`, one four-GPU TP4 Pod, DeepSeek V4.1 Flash, and HTTP 8999. This chapter changes only the engine image; the command, arguments, model PVC, volumes, probes, and resource requests stay the same. Use a test namespace and a second GPU SGLang image already checked against the same model and hardware.
 
-The reason to configure an in-place update is startup cost. A new engine image may reuse files already present on the node, such as weights or page cache, instead of forcing the instance through a full Pod replacement. The trade-off is service continuity: in-place means the same Pod restarts its container; it does not mean the engine process or GPU-resident cache survives.
+The reason to configure an in-place update is to keep using artifacts already stored on the node. If the Pod is replaced and rescheduled elsewhere, weights on a host path, page cache, and compiled artifacts may no longer be reachable, and the engine must prepare them again. In-place update keeps the Pod on its node and restarts the container instead of replacing the whole Pod.
+
+This does not make image pulls disappear. Kubernetes still pulls the new image according to the image reference and pull policy; if the node does not have it, the download still happens. Use [pre-deployment warmup](./warmup.md) when image download time itself is the problem. The other trade-off is service continuity: in-place means the same Pod restarts its container; it does not mean the engine process or GPU-resident cache survives.
 
 With one replica and zero surge, there is no serving redundancy. A container restart interrupts service even when the Pod UID is retained. If uninterrupted traffic is required, first add a healthy second replica (eight GPUs total and a PVC supporting concurrent mounts) and confirm one replica can carry the load.
 

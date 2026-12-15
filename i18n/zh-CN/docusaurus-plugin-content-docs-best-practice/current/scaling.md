@@ -26,8 +26,6 @@ scalingAdapter:
 
 控制器会自动创建 `RoleBasedGroupScalingAdapter`，名称为 `<rbg-name>-<role-name>`。HPA（Horizontal Pod Autoscaler，水平 Pod 自动扩缩容器）通过 Adapter 的 scale 子资源写入角色副本目标。Adapter 只是接口：它把角色暴露给自动扩缩系统，但不决定目标值应该是多少。
 
-这也是一个角色至多应有一个自动副本决策来源的原因。不要同时用手工清单持续覆盖 `replicas`、多个 HPA/KEDA 或 Planner 管理同一角色；在 GitOps 中明确该字段的归属。
-
 ## KEDA 按运行请求数调整 Decode
 
 KEDA（Kubernetes Event-driven Autoscaling）把指标转换成 HPA。它从 Prometheus 查询数据，并创建最终写入 Adapter 的 HPA。下面是完整 ScaledObject 结构，要求先启用 `pd-inference` 的 Decode Adapter，并安装 KEDA 与 Prometheus。替换 Prometheus 地址和查询中的标签，资源与业务放在同一命名空间：
@@ -64,9 +62,11 @@ spec:
 
 15 秒轮询和 300 秒缩容稳定窗口也是示例。稳定窗口只能缓解副本抖动，不能替代删除前的实例排空。查询无数据和零负载是两种情况，不能把采集失联当作可以缩容的理由。上下限需要满足 Gang 最小实例数、设备容量、模型加载时间和可接受延迟。
 
-## 用 rbg-planner 评估延迟目标
+## 按控制目标选择 KEDA 与 rbg-planner
 
-请求阈值回答的是“当前有多少工作”，不是“用户感受到什么延迟”。rbg-planner 面向第二个问题。它是独立的容量规划扩展，不是 RBG 自带的控制器，会结合引擎指标与性能数据估计 Prefill、Decode 的目标副本数。需先安装相应 CRD 和控制器；以下是 AutoScaler 节选，性能采样和预测参数需按对应版本的配置补齐：
+KEDA 的请求阈值回答的是“当前有多少工作”，rbg-planner 回答的是“多少副本能满足延迟目标”。两者不是先后步骤：可以同时使用，也可以单独使用。同时写同一个角色时，必须把两者的上下限和动作行为作为一个整体设计，否则目标副本数可能在两个控制器之间来回摆动。
+
+rbg-planner 是独立的容量规划扩展，不是 RBG 自带的控制器，会结合引擎指标与性能数据估计 Prefill、Decode 的目标副本数。需先安装相应 CRD 和控制器；以下是 AutoScaler 节选，性能采样和预测参数需按对应版本的配置补齐：
 
 ```yaml
 apiVersion: inference-extension.rolebasedgroup.io/v1alpha1
@@ -92,7 +92,7 @@ spec:
 
 AutoScaler 与目标 RBG 同名同命名空间。替换模型名称并提供相符的性能数据；500 毫秒首 token 延迟（TTFT）与 50 毫秒 token 间延迟（ITL）只是示例目标。Prefill 和 Decode 的副本边界分别规划，不要求相同。
 
-先用 `dryRun: true` 比较建议值与实际请求长度、负载、错误率和延迟，确认可信后再交给它执行。启用写入前，移除同角色其他自动容量写入源，并核对缩容、协同策略及调度下限。
+先用 `dryRun: true` 比较建议值与实际请求长度、负载、错误率和延迟，确认可信后再交给它执行。与其他控制器组合时，把上下限、稳定窗口、写入节奏、排空、协同策略和调度下限放在一起核对。
 
 ## 验证整条控制链
 
